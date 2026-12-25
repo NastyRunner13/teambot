@@ -1,12 +1,16 @@
 // The conversation list: every agent and group chat, newest first, with your profile and the apps hub below.
 import { BookOpen, FileText, FolderOpen, LogOut, Monitor, Moon, PanelLeft, Pause, Play, Plug, Plus, Search, Settings, Sun } from 'lucide-react';
+import { useRef, type CSSProperties } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../api';
 import { previewOf, useConversations } from '../lib/conversations';
+import { useReorder } from '../lib/motion';
 import { useTheme } from '../lib/theme';
 import { memberName, useStore } from '../store';
 import { Avatar, GroupAvatar } from './Avatar';
+import { Glider } from './Glider';
 import { MenuButton, MenuItem, MenuLabel, MenuSeparator } from './Menu';
+import { Swap } from './Swap';
 
 function ProfileMenu() {
   const me = useStore((s) => s.me);
@@ -53,10 +57,11 @@ function ProfileMenu() {
       <MenuLabel>Appearance</MenuLabel>
       <div className="segmented menu-theme" role="group" aria-label="Appearance">
         {([['dark', 'Dark', Moon], ['light', 'Light', Sun], ['system', 'Auto', Monitor]] as const).map(([value, label, Icon]) => (
-          <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>
+          <button key={value} type="button" aria-pressed={theme === value} onClick={(e) => setTheme(value, e)}>
             <Icon size={13} /> {label}
           </button>
         ))}
+        <Glider />
       </div>
       {teamMode && (
         <>
@@ -78,6 +83,10 @@ export function Sidebar() {
   const pausedAll = useStore((s) => s.pausedAll);
   const conversations = useConversations();
   const is = (path: string) => location === path || location.startsWith(`${path}/`) || location.startsWith(`${path}?`);
+  const list = useRef<HTMLDivElement>(null);
+  useReorder(list);
+  const isOpen = (c: (typeof conversations)[number]) => is(c.href) || (!!c.channel && is(`/c/${c.channel.id}`));
+  const openAgent = conversations.find(isOpen)?.agent;
   const inApps = is('/apps') || is('/skills') || is('/components') || is('/files');
 
   return (
@@ -98,19 +107,19 @@ export function Sidebar() {
         </Link>
       </div>
       {pausedAll && <div className="paused-note">{collapsed ? <Pause size={14} /> : <><Pause size={13} /> All agents are paused</>}</div>}
-      <div className="chat-list">
+      <div className="chat-list" ref={list}>
         {conversations.map((c) => {
-          const active = is(c.href) || (!!c.channel && is(`/c/${c.channel.id}`));
+          const active = isOpen(c);
           const preview = c.waiting ? 'Needs your answer' : c.working ? 'Working…' : previewOf(c, me?.id, memberName);
           return (
-            <Link key={c.key} href={c.href} className={`chat-row ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} title={collapsed ? c.title : undefined}>
+            <Link key={c.key} data-row={c.key} href={c.href} className={`chat-row ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} title={collapsed ? c.title : undefined}>
               <span className="chat-row-avatar">
-                {c.agent ? <Avatar member={c.agent} size={40} status /> : c.human ? <Avatar member={c.human} size={40} /> : <GroupAvatar agents={c.members} size={40} />}
+                {c.agent ? <Avatar member={c.agent} size={40} status /> : c.human ? <Avatar member={c.human} size={40} /> : <GroupAvatar agents={c.members} size={40} status />}
                 {c.waiting && !c.agent && <span className="attention-dot" />}
               </span>
               <span className="chat-row-text">
                 <strong className="ellipsis">{c.title}</strong>
-                {preview && <span className={`ellipsis ${c.waiting ? 'needs-you' : c.working ? 'working' : ''}`}>{preview}</span>}
+                {preview && <Swap text={preview} className={`ellipsis ${c.waiting ? 'needs-you' : c.working ? 'working' : ''}`} />}
               </span>
             </Link>
           );
@@ -120,6 +129,7 @@ export function Sidebar() {
             <Plus size={15} /> Make your first bot
           </Link>
         )}
+        <Glider style={{ '--agent': openAgent?.color } as CSSProperties} />
       </div>
       <div className="side-bottom">
         <ProfileMenu />

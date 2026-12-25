@@ -1,10 +1,15 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useExit } from '../lib/motion';
+
+const LEAVE: Keyframe[] = [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.98)' }];
 
 export function Modal({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
+  // Before the dialog is closed below: it measures where it was.
+  useExit(ref, LEAVE, 130);
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     // showModal() focuses the first focusable element (the close button). React's autoFocus runs

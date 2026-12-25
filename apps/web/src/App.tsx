@@ -1,9 +1,11 @@
 import { AlertTriangle, Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Redirect, Route, Switch, useLocation } from 'wouter';
+import { Blob } from './components/Avatar';
 import { FilePreviewDialog } from './components/FilePreview';
 import { Sidebar } from './components/Sidebar';
 import { useConversations } from './lib/conversations';
+import { play, useExit } from './lib/motion';
 import { overlayPanel, useStore } from './store';
 import { AppsView } from './views/AppsView';
 import { AgentChat, ChannelChat, Welcome } from './views/ChatView';
@@ -52,6 +54,65 @@ function Home() {
   return conversations[0] ? <Redirect to={conversations[0].href} replace /> : <Welcome />;
 }
 
+const TOAST_LEAVES: Keyframe[] = [{ opacity: 1 }, { opacity: 0, transform: 'translateY(8px)' }];
+
+function Toast({ text, error }: { text: string; error: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useExit(ref, TOAST_LEAVES, 160);
+  return (
+    <div ref={ref} role="status" className={`toast ${error ? 'error' : ''}`}>
+      {text}
+    </div>
+  );
+}
+
+type Layout = ReturnType<typeof useStore.getState>;
+/** What changes how much room a page has: the sidebar, the panel, and a file open in it (wider). */
+const roomOf = (s: Layout) => `${s.sidebarCollapsed} ${s.panel.open} ${s.panel.open && s.panel.view?.kind === 'file'}`;
+/** Parts of a page that keep to the middle or the right of it. The rest moves with the page. */
+const PARTS = '.messages-inner, .composer, .chat-pill, .panel, .settings-page, .pages, .doc-column';
+
+/**
+ * When the sidebar or the panel opens or closes, the page takes its new layout at once, and glides there from where it
+ * was: only moved, so nothing is laid out again on every frame.
+ */
+function useGlide() {
+  const room = useStore(roomOf);
+  const main = useRef<HTMLElement>(null);
+  const before = useRef<{ left: number; middles: Map<Element, number> } | null>(null);
+  const measure = () => {
+    const el = main.current;
+    if (!el) return null;
+    const middle = (part: Element) => {
+      const r = part.getBoundingClientRect();
+      return r.left + r.width / 2;
+    };
+    return { left: el.getBoundingClientRect().left, middles: new Map([...el.querySelectorAll(PARTS)].map((part) => [part, middle(part)])) };
+  };
+  // The store tells its listeners before React changes the page.
+  useEffect(
+    () =>
+      useStore.subscribe((s, prev) => {
+        if (roomOf(s) !== roomOf(prev)) before.current = measure();
+      }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = null;
+    const now = was && measure();
+    if (!was || !now) return;
+    // A panel over the page is placed by the window, which moving the page would break.
+    const slid = overlayPanel() && useStore.getState().panel.open ? 0 : was.left - now.left;
+    const glide = (el: Element | null, by: number) => {
+      if (Math.abs(by) > 1) play(el, [{ transform: `translateX(${by}px)` }, { transform: 'none' }], 320);
+    };
+    glide(main.current, slid);
+    for (const [part, middle] of now.middles) if (was.middles.has(part)) glide(part, was.middles.get(part)! - middle - slid);
+  }, [room]);
+  return main;
+}
+
 export function App() {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [location] = useLocation();
@@ -62,6 +123,7 @@ export function App() {
   const signedOut = useStore((s) => s.signedOut);
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const panelOpen = useStore((s) => s.panel.open);
+  const main = useGlide();
 
   useEffect(() => {
     void init();
@@ -81,7 +143,14 @@ export function App() {
   if (join) return <JoinPage token={decodeURIComponent(join[1])} />;
   if (signedOut) return <SignInPage />;
   if (!ready) {
-    return <div className="center-fill muted boot">{error ? `Can't reach the TeamBot server: ${error}` : 'Loading TeamBot…'}</div>;
+    return (
+      <div className="center-fill muted boot">
+        <div className="boot-note">
+          <Blob color="#7c5cff" shape={0} size={56} mood={error ? 'upset' : 'working'} />
+          {error ? `Can't reach the TeamBot server: ${error}` : 'Loading TeamBot…'}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -93,7 +162,7 @@ export function App() {
         <strong>TeamBot</strong>
       </div>
       <Sidebar />
-      <main className="main">
+      <main className="main" ref={main}>
         <HealthBanner />
         <Switch>
           <Route path="/" component={Home} />
@@ -130,7 +199,7 @@ export function App() {
         </Switch>
       </main>
       <FilePreviewDialog />
-      {toast && <div role="status" className={`toast ${toast.kind === 'error' ? 'error' : ''}`}>{toast.text}</div>}
+      {toast && <Toast key={toast.text} text={toast.text} error={toast.kind === 'error'} />}
     </div>
   );
 }

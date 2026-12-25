@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fileName, fileType, fileUrl, modesFor, readAs, type FileKind, type FileMode, type FileType } from '../lib/files';
 import { bytes as formatBytes } from '../lib/format';
 import { useFilesVersion } from '../store';
+import { Glider } from './Glider';
 import { Markdown } from './Markdown';
 import { CSP, inside, scriptJson, themeTokens, useScheme } from './WidgetFrame';
 
@@ -497,6 +498,7 @@ export function FileModeToggle({ path, mode, onChange }: { path: string; mode: F
           {m === 'preview' ? 'Preview' : 'Code'}
         </button>
       ))}
+      <Glider />
     </div>
   );
 }

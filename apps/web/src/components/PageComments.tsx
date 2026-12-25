@@ -10,6 +10,7 @@ import { useMember, useStore } from '../store';
 import { ApprovalCard } from './ApprovalCard';
 import { Avatar } from './Avatar';
 import { Composer } from './Composer';
+import { Glider } from './Glider';
 import { Markdown } from './Markdown';
 import { MenuButton, MenuItem } from './Menu';
 
@@ -90,6 +91,7 @@ export function PageComments({
           <button aria-pressed={tab === 'resolved'} onClick={() => setTab('resolved')}>
             Resolved{resolved.length ? ` · ${resolved.length}` : ''}
           </button>
+          <Glider />
         </div>
         <span className="spacer" />
         <button className="icon-btn" onClick={onClose} aria-label="Close comments" title="Close">

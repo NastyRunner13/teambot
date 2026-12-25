@@ -9,7 +9,15 @@ All notable changes to TeamBot are recorded here. The format follows [Keep a Cha
 - **Other websites can't use your TeamBot.** Requests and live connections from other sites' pages are refused, with sign-in on or off. With sign-in off, TeamBot also answers only on this computer's own addresses and `TEAMBOT_PUBLIC_URL`.
 - **Programs in `mcp.json` no longer receive the server's environment**, which holds the OpenRouter and master keys.
 
+### Added
+- **The app moves.** Messages, panels, menus, dialogs and tabs show where they come from and where they go, conversations glide to their new place in the list, and a new theme opens from where you click. Everything stays still if your system asks for reduced motion.
+- **Agents show how they're doing.** Their faces look around while they work, look up while they wait for you, sleep when paused, worry after an error and cheer when a job is done. In an open chat, the agent's eyes follow your pointer.
+- **First messages to pick from** in an empty chat with an agent.
+- **A button back to the latest message** when you scroll up, with a count of what came in since.
+- Approvals show your answer for a moment before they go, and a plan shows its progress as a ring.
+
 ### Fixed
+- Hints and timestamps are easier to read in both themes.
 - **Routines run at the time you picked.** Times were saved in UTC but read in the server's time zone, so they were hours off wherever that wasn't UTC. Each routine now has its own time zone and stays right through daylight saving.
 - **Agents can read long web pages.** A snapshot shows the text and elements around what is on screen instead of always the first 6,000 characters, `browser_snapshot` can show any part (`text_from`) or look for words (`find`), and scrolling reaches panes inside a page. Needs the new agent computer image.
 - **Long jobs keep the request they started with.** It stays word for word when older steps are summarized, and a summary that fails or is interrupted no longer deletes them.
