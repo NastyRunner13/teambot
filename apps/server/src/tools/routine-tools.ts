@@ -25,8 +25,15 @@ const CreateRoutineArgs = z.object({
     .trim()
     .min(1)
     .describe(
-      "When it runs, as a 5-field cron expression in UTC: \"0 * * * *\" every hour, \"30 3 * * 1-5\" weekdays at 03:30 UTC. Convert the person's local time to UTC, and ask their time zone if you don't know it.",
+      'When it runs, as a 5-field cron expression in the time zone below: "0 * * * *" every hour, "0 9 * * 1-5" weekdays at 9:00.',
     ),
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .default('UTC')
+    .describe("The time zone the cron expression is in, as an IANA name like Asia/Kolkata. For a time of day, use the zone of the person who asked, so it also stays right through daylight saving. Ask them if you don't know it."),
   prompt: z
     .string()
     .trim()
@@ -37,8 +44,8 @@ const CreateRoutineArgs = z.object({
 type CreateRoutineArgs = z.infer<typeof CreateRoutineArgs>;
 
 /** The shortest gap between the next runs, in minutes. */
-function shortestGap(expr: string): number {
-  const job = new Cron(expr, { paused: true });
+function shortestGap(expr: string, timezone: string): number {
+  const job = new Cron(expr, { paused: true, timezone });
   try {
     const runs = job.nextRuns(24);
     let gap = Infinity;
@@ -80,12 +87,12 @@ function refusal(ctx: ToolContext, a: CreateRoutineArgs): string | null {
   let runner: Agent;
   try {
     runner = runnerOf(ctx, a.agent);
-    CronScheduler.validate(a.cron);
+    CronScheduler.validate(a.cron, a.timezone);
   } catch (err) {
     return (err as Error).message;
   }
-  if (a.cron.split(/\s+/).length !== 5) return 'Use a 5-field cron expression (minute hour day month weekday), in UTC.';
-  if (shortestGap(a.cron) < MIN_ROUTINE_MINUTES) {
+  if (a.cron.split(/\s+/).length !== 5) return 'Use a 5-field cron expression (minute hour day month weekday).';
+  if (shortestGap(a.cron, a.timezone) < MIN_ROUTINE_MINUTES) {
     return `Routines you set up can run at most every ${MIN_ROUTINE_MINUTES} minutes. For more often, ask a person to set it up in the routine editor.`;
   }
   const count = app.store.listSchedules().filter((s) => s.agentId === runner.id).length;
@@ -107,7 +114,7 @@ function describe(app: App, s: Schedule, forAgentId: string): string {
   const next = s.trigger === 'schedule' && s.enabled ? app.cron.withNextRun(s).nextRunAt : null;
   const when =
     s.trigger === 'schedule'
-      ? `on "${s.cron}" (UTC), ${s.enabled ? `next at ${next ? utc(next) : 'an unknown time'}` : 'paused'}`
+      ? `on "${s.cron}" (${s.timezone}), ${s.enabled ? `next at ${next ? utc(next) : 'an unknown time'}` : 'paused'}`
       : `on ${TRIGGERS[s.trigger]}${s.enabled ? '' : ', paused'}`;
   const channel = reportChannel(app, s);
   const where = channel ? ws.channelLabel(channel, forAgentId) : `${runner?.name ?? 'its agent'}'s chat with ${ws.owner().name}`;
@@ -128,13 +135,13 @@ export function routineTools(): ToolDef[] {
         if (why) throw new Error(why);
         return {};
       },
-      summarize: (a) => `Set up routine "${a.name}" for ${a.agent ?? 'itself'}, on "${a.cron}" (UTC): ${clip(a.prompt, 160)}`,
+      summarize: (a) => `Set up routine "${a.name}" for ${a.agent ?? 'itself'}, on "${a.cron}" (${a.timezone}): ${clip(a.prompt, 160)}`,
       async execute(a, ctx) {
         const { app, run, agent } = ctx;
         const why = refusal(ctx, a);
         if (why) return `Error: ${why}`;
         const runner = runnerOf(ctx, a.agent);
-        const s = app.store.createSchedule({ agentId: runner.id, name: a.name, cron: a.cron, prompt: a.prompt, channelId: reportsTo(app, run, runner), enabled: true });
+        const s = app.store.createSchedule({ agentId: runner.id, name: a.name, cron: a.cron, timezone: a.timezone, prompt: a.prompt, channelId: reportsTo(app, run, runner), enabled: true });
         app.cron.reload();
         const shown = app.cron.withNextRun(s);
         app.bus.emit('schedule.created', { actorId: agent.id, agentId: runner.id, runId: run.id }, { schedule: shown });

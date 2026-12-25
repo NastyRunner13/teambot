@@ -32,9 +32,14 @@ export class CronScheduler {
 
   constructor(private app: App) {}
 
-  static validate(expr: string) {
+  static validate(expr: string, timezone = 'UTC') {
     try {
-      new Cron(expr, { paused: true }).stop();
+      new Intl.DateTimeFormat('en', { timeZone: timezone });
+    } catch {
+      throw new Error(`Unknown time zone "${timezone}". Use a name like Asia/Kolkata or America/New_York.`);
+    }
+    try {
+      new Cron(expr, { paused: true, timezone }).stop();
     } catch (err) {
       throw new Error(`Invalid cron expression "${expr}": ${(err as Error).message}`);
     }
@@ -49,7 +54,7 @@ export class CronScheduler {
     for (const s of this.app.store.listSchedules()) {
       if (!s.enabled || s.trigger !== 'schedule') continue;
       try {
-        this.jobs.set(s.id, new Cron(s.cron, { protect: true, catch: true }, () => this.fire(s.id)));
+        this.jobs.set(s.id, new Cron(s.cron, { protect: true, catch: true, timezone: s.timezone }, () => this.fire(s.id)));
       } catch (err) {
         console.error(`schedule ${s.name} has an invalid cron expression`, err);
       }
@@ -58,6 +63,11 @@ export class CronScheduler {
 
   withNextRun(s: Schedule): Schedule {
     return { ...s, nextRunAt: this.jobs.get(s.id)?.nextRun()?.toISOString() ?? null };
+  }
+
+  /** When an enabled routine runs next, `count` times over. */
+  nextRuns(scheduleId: string, count: number): Date[] {
+    return this.jobs.get(scheduleId)?.nextRuns(count) ?? [];
   }
 
   /** Waiting event items (webhook calls, emails, …) for a routine, so a flood can be refused. */
@@ -78,7 +88,7 @@ export class CronScheduler {
     if (!agent) return;
     const channelId = s.channelId ?? workspace.getOrCreateDm(workspace.owner().id, agent.id).id;
     const body = event && event.body.length > MAX_PAYLOAD_CHARS ? `${event.body.slice(0, MAX_PAYLOAD_CHARS)}\n… (truncated)` : event?.body;
-    const head = event ? `Routine "${s.name}" was triggered by ${event.via}: ${s.prompt}` : `Routine "${s.name}" (${s.cron}): ${s.prompt}`;
+    const head = event ? `Routine "${s.name}" was triggered by ${event.via}: ${s.prompt}` : `Routine "${s.name}" (${s.cron}, ${s.timezone} time): ${s.prompt}`;
     const lines = [
       head,
       s.skill && `Follow the skill "${s.skill}": call use_skill with that name first.`,

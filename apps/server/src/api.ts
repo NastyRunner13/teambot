@@ -852,6 +852,7 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
     name: z.string().trim().min(1).max(80),
     trigger: z.enum(['schedule', 'webhook', 'email', 'slack', 'calendar']),
     cron: z.string().trim(),
+    timezone: z.string().trim().min(1).max(64),
     prompt: z.string().trim().min(1).max(5000),
     skill: z.string().nullable(),
     readOnly: z.boolean(),
@@ -877,6 +878,7 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
     ...scheduleFields,
     trigger: scheduleFields.trigger.default('schedule'),
     cron: scheduleFields.cron.default(''),
+    timezone: scheduleFields.timezone.default('UTC'),
     skill: scheduleFields.skill.optional(),
     readOnly: scheduleFields.readOnly.default(false),
     channelId: scheduleFields.channelId.optional(),
@@ -886,11 +888,11 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
   });
   const SchedulePatch = z.object(scheduleFields).partial();
   /** What each trigger needs: a cron expression, a webhook token, a mail server and password, a Slack channel, a feed URL. */
-  const settleTrigger = <T extends Pick<Schedule, 'trigger' | 'cron' | 'token' | 'config'>>(s: T, secret: string | undefined, id?: string): T => {
+  const settleTrigger = <T extends Pick<Schedule, 'trigger' | 'cron' | 'timezone' | 'token' | 'config'>>(s: T, secret: string | undefined, id?: string): T => {
     const hasSecret = !!secret || (!!id && !!vault.get(routineSecret(id)));
     switch (s.trigger) {
       case 'schedule':
-        CronScheduler.validate(s.cron);
+        CronScheduler.validate(s.cron, s.timezone);
         return s;
       case 'webhook':
         return { ...s, cron: '', token: s.token ?? newHookToken() };
