@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { SpendReport } from '@teambot/shared';
 import { api } from '../api';
 import { Avatar } from '../components/Avatar';
+import { Glider } from '../components/Glider';
 import { Switch } from '../components/panel/PanelPage';
 import { SettingGroup, SettingRow, SettingsHeader, SettingsPage, SettingsShell } from '../components/settings/SettingsShell';
 import { TeamSettings } from '../components/TeamSettings';
@@ -89,10 +90,11 @@ function General() {
         <SettingRow title="Theme" description="Auto follows your system. Saved in this browser.">
           <div className="segmented icons" role="group" aria-label="Theme">
             {themes.map(([value, label, Icon]) => (
-              <button key={value} type="button" aria-pressed={theme === value} aria-label={label} title={label} onClick={() => setTheme(value)}>
+              <button key={value} type="button" aria-pressed={theme === value} aria-label={label} title={label} onClick={(e) => setTheme(value, e)}>
                 <Icon size={15} />
               </button>
             ))}
+            <Glider />
           </div>
         </SettingRow>
       </SettingGroup>

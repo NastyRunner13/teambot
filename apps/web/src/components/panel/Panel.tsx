@@ -9,10 +9,12 @@ import type { Agent, Channel, LibraryItem, Run } from '@teambot/shared';
 import { api } from '../../api';
 import { fileType } from '../../lib/files';
 import { ago } from '../../lib/format';
+import { useExit } from '../../lib/motion';
 import { activeRunFor, channelTitle, useStore, type PanelTab, type PanelView } from '../../store';
 import { Avatar, GroupAvatar, StatusBadge } from '../Avatar';
 import { BlockedSites } from '../BlockedSites';
 import { FileTypeIcon } from '../FileView';
+import { Glider } from '../Glider';
 import { Screen } from '../Screen';
 import { SetupStatus } from '../SetupStatus';
 import { SnapshotList } from '../SnapshotList';
@@ -22,17 +24,32 @@ import { RoutineDetail, RoutineEditor, RoutineList } from './Routines';
 import { ThreadView } from './ThreadView';
 
 /** The panel for the conversation on screen: an agent's chat (`agentId`) or a channel (`channelId`). */
-export function Panel({ agentId, channelId }: { agentId?: string; channelId?: string }) {
+export function Panel(props: { agentId?: string; channelId?: string }) {
+  const open = useStore((s) => s.panel.open);
+  // It slides in when you open it, not when it was already open on the page you came from.
+  const closedHere = useRef(false);
+  if (!open) closedHere.current = true;
+  return open ? <OpenPanel {...props} slideIn={closedHere.current} /> : null;
+}
+
+const PANEL_LEAVES: Keyframe[] = [{ transform: 'none' }, { transform: 'translateX(100%)' }];
+
+function OpenPanel({ agentId, channelId, slideIn }: { agentId?: string; channelId?: string; slideIn: boolean }) {
   const panel = useStore((s) => s.panel);
   const [path] = useLocation();
   const [fileWidth, setFileWidth] = useFileWidth();
-  if (!panel.open) return null;
+  const ref = useRef<HTMLElement>(null);
+  useExit(ref, PANEL_LEAVES, 200, () => !useStore.getState().panel.open);
   const here = panel.at === path;
   const view = here ? panel.view : null;
   const picked = here ? panel.agentId : null;
   const file = view?.kind === 'file';
+  // Pages come in from the side they are on: deeper ones from the right, the profile from the left on the way back.
+  const page = view ? JSON.stringify(view) : (picked ?? agentId ?? channelId ?? '');
+  const shown = useRef({ page, deep: !!view, move: '' });
+  if (shown.current.page !== page) shown.current = { page, deep: !!view, move: view ? 'deeper' : shown.current.deep ? 'back' : 'swap' };
   return (
-    <aside className={`panel ${file ? 'wide' : ''}`} aria-label="Details" style={file ? ({ '--file-panel-w': `${fileWidth}px` } as CSSProperties) : undefined}>
+    <aside ref={ref} data-move={shown.current.move} className={`panel ${file ? 'wide' : ''} ${slideIn ? 'slide-in' : ''}`} aria-label="Details" style={file ? ({ '--file-panel-w': `${fileWidth}px` } as CSSProperties) : undefined}>
       {file && <ResizeHandle width={fileWidth} onResize={setFileWidth} />}
       {view ? (
         <PanelPageFor key={JSON.stringify(view)} view={view} />
@@ -184,6 +201,7 @@ function ProfileTabs({ tabs }: { tabs: [PanelTab, string][] }) {
           {label}
         </button>
       ))}
+      <Glider />
     </div>
   );
 }
@@ -217,11 +235,11 @@ function AgentProfile({ agentId, backTo }: { agentId: string; backTo?: string })
   const current = tab === 'library' || tab === 'computer' ? tab : 'details';
 
   return (
-    <div className="panel-page">
+    <div className="panel-page lit" style={{ '--agent': agent.color } as CSSProperties}>
       <ProfileTop back={backChannel ? channelTitle(backChannel, me?.id) : undefined} onBack={() => showPanel({ agentId: null })} />
       <div className="panel-body">
         <div className="profile-head">
-          <Avatar member={agent} size={84} status />
+          <Avatar member={agent} size={84} status alive />
           <h2>{agent.name}</h2>
           <InlineEdit
             value={agent.role}
@@ -397,7 +415,7 @@ function ChannelProfile({ channelId }: { channelId: string }) {
       <ProfileTop />
       <div className="panel-body">
         <div className="profile-head">
-          <GroupAvatar agents={members} size={84} />
+          <GroupAvatar agents={members} size={84} alive />
           <h2>{channelTitle(channel, me?.id)}</h2>
           {group && (
             <InlineEdit

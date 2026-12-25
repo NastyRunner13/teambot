@@ -4,6 +4,7 @@ import { BookOpen, FolderOpen, KeyRound, LayoutTemplate, Plug, Server, Settings2
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useStore } from '../../store';
+import { Glider } from '../Glider';
 
 export type Section = 'general' | 'team' | 'spending' | 'secrets' | 'policy' | 'system' | 'apps' | 'installed' | 'skills' | 'components' | 'files';
 
@@ -68,8 +69,9 @@ export function SettingsShell({ active, fill, children }: { active: Section; fil
             ))}
           </div>
         ))}
+        <Glider />
       </nav>
-      <div className={`settings-body ${fill ? 'fill' : ''}`}>{children}</div>
+      <div key={active} className={`settings-body ${fill ? 'fill' : ''}`}>{children}</div>
       </div>
     </div>
   );

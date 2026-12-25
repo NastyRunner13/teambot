@@ -72,7 +72,7 @@ Dark (deep black) is the default; Light and Auto (follows `prefers-color-scheme`
 
 Use the variables in `apps/web/src/styles.css`: `--bg`, `--panel`, `--panel-2` (bubbles, inputs, cards), `--panel-3` (hover), `--active` (selected rows and tabs), `--text`, `--muted`, `--faint`, `--border`, `--border-strong`, `--accent` and `--on-accent`. Primary buttons invert: light ink on dark, dark ink on light. Never hard-code white or black text on them.
 
-Color identifies agents and state, nothing else. Each agent's blob is drawn in its own color; the application chrome stays neutral. Green means working or done, amber means waiting for you, red means an error or a destructive action. The three tiles on the Connect apps button (blue, green, amber) are the only fixed decorative colors. Apps in Connect apps get a tile in a color of their own so they're recognizable, the way agents are: the app's initial in black or white, whichever reads better on it (`inkOn` in `lib/catalog.ts`), never the vendor's logo.
+Color identifies agents and state, nothing else. Each agent's blob is drawn in its own color; the application chrome stays neutral, except where you are with one agent: its color (`--agent`, set by `Avatar` and the chat) faintly tints the open conversation's row, the name pill's border, the composer's focus ring and the light behind its large portrait. Keep these tints faint enough that the text on them still meets the contrast below. Green means working or done, amber means waiting for you, red means an error or a destructive action. The three tiles on the Connect apps button (blue, green, amber) are the only fixed decorative colors. Apps in Connect apps get a tile in a color of their own so they're recognizable, the way agents are: the app's initial in black or white, whichever reads better on it (`inkOn` in `lib/catalog.ts`), never the vendor's logo.
 
 Body text and placeholders should meet WCAG AA (4.5:1) in both themes. `--muted` is for secondary text; `--faint` only for timestamps and hints.
 
@@ -98,19 +98,27 @@ Panel pages remember which conversation they were opened on (`panel.at` in the s
 
 ### Conversation list
 
-Each row: avatar (40px), name, and one line of preview — the last message without Markdown, "You:" for your own, the author's name in group chats, "Working…" while an agent works there, and "Needs your answer" (amber) when an approval waits. Idle agents show no status dot. Opening a chat doesn't reorder the list; only messages do.
+Each row: avatar (40px), name, and one line of preview — the last message without Markdown, "You:" for your own, the author's name in group chats, "Working…" while an agent works there, and "Needs your answer" (amber) when an approval waits. Idle agents show no status dot. Opening a chat doesn't reorder the list; only messages do, and then the rows glide to their new places. The highlight slides to the conversation you open.
 
 ### Messages
 
-Your messages are right-aligned bubbles; everyone else's are left-aligned. In a chat with one agent its name isn't repeated; in group chats the author's avatar and name head each run of messages. Hovering shows the time, Reply (thread) and Copy. System notices (📋, ⚠️) are centered muted text without a bubble.
+Your messages are right-aligned bubbles; everyone else's are left-aligned. In a chat with one agent its name isn't repeated; in group chats the author's avatar and name head each run of messages. Hovering shows the time, Reply (thread) and Copy, whose icon turns into a check once copied. System notices (📋, ⚠️) are centered muted text without a bubble.
 
 When an agent working for a conversation messages someone elsewhere, the conversation shows a centered line at that point: "Messaged [blob] Job Scout", "Messaged you" or "Posted in #launch", with the author's name first when it isn't the agent you're chatting with. When the teammate answers, a "Message from [blob] Job Scout" line marks where the answer came in. Each line opens that conversation. Between two messages, the notes share lines: several posts to one place count once, and an agent messaging several teammates becomes one line with their blobs overlapping, "Messaged [blobs] 3 agents" ("teammates" when people are among them), which opens to a line per conversation. Answers come back at different times, so each keeps its own "Message from" line. These lines are for the people in a chat: a conversation between two agents, which you only watch, shows none.
 
 The other way round, an agent's message that came out of work in another conversation has a line above it naming where: "Asked by [blob] Writer" (a teammate's request, in the two agents' DM) or "From #launch". After answering a teammate, an agent writes the person a short note in its own chat with them, so that is where the "Asked by" line usually appears. A conversation between two agents has a "Job Scout ⇄ Writer" pill, names the author of every message, and has no composer: a line at the bottom points to your own chat with either agent.
 
+An empty chat with an agent shows its portrait, its role and a few first messages to pick from; a pick goes into the composer to edit, never straight to the agent.
+
+The conversation follows its latest message until you scroll up. Further up, a round button above the composer goes back down, and counts what came in since ("2 new").
+
+### Approvals
+
+An approval glows once when it arrives. Once answered it folds into a pill that says how ("Approved", "Declined") for a moment, then goes.
+
 ### Work notes
 
-While an agent works for a conversation, one live line at the bottom says what it is doing now ("Search history for …", "Waiting for your approval"), with a shimmer, led by the agent's name unless it's the one you're chatting with. An agent on a job with several steps keeps a plan (the `update_progress` checklist): then the line names the step it is on with a count ("Deep-dive tiers… · 1 of 4"), and the checklist shows below it, open by default, every step listed: done ones checked, the current one spinning, the rest as empty circles. Without a plan the line expands to the actions so far. Either way it ends with Full log, Watch its computer and Stop.
+While an agent works for a conversation, one live line at the bottom says what it is doing now ("Search history for …", "Waiting for your approval"), with a shimmer, led by the agent's blob, and its name unless it's the one you're chatting with. An agent on a job with several steps keeps a plan (the `update_progress` checklist): then the line names the step it is on with a small ring and a count ("Deep-dive tiers… · 1 of 4"), and the checklist shows below it, open by default, every step listed: done ones checked, the current one spinning, the rest as empty circles. Without a plan the line expands to the actions so far. Either way it ends with Full log, Watch its computer and Stop.
 
 When the run finishes, a collapsed note sits above its first message: "Worked for 2m 14s · 5 steps" (the plan's steps, or "3 of 5 steps done" if it stopped short; without a plan, the number of actions). Expanded, it shows the plan and the actions as tool cards (folded into "N actions" under a plan), then how it ended if it failed or was stopped; never the model's thinking. Runs with neither get no note. The run's page in the panel shows the plan above the full log.
 
@@ -148,7 +156,7 @@ A routine opens to its Instruction, When to run, where it reports and its last a
 
 ### Avatars
 
-Agents are blob characters with two eyes: eight shapes, each filled with the agent's color. The shape comes from the agent's emoji (the editor's eight emoji map to the eight shapes), so Telegram and Slack, which show the emoji, stay consistent. People are their initials in a circle. A group shows two of its agents overlapping.
+Agents are blob characters with two eyes: eight shapes, each filled with the agent's color. The shape comes from the agent's emoji (the editor's eight emoji map to the eight shapes), so Telegram and Slack, which show the emoji, stay consistent. The face shows how the agent is doing: looking around while it works, looking up while it waits for you, eyes closed when paused or over budget, worried after an error, and happy for a moment when a job is done. Large portraits (`alive`) also breathe, follow the pointer with their eyes, and enjoy a click. The status dot and the words beside it still say the same: a face is never the only sign. People are their initials in a circle. A group shows two of its agents overlapping.
 
 ### Settings rows
 
@@ -169,12 +177,25 @@ The shared modal uses native `dialog.showModal()` (top layer, focus containment,
 
 z-index tokens: 25 for the overlay panel, 30 for mobile navigation, 60 for toasts.
 
+## Motion
+
+Movement says what changed: something came, went, moved, or is at work. If a movement doesn't say one of these, leave it out.
+
+- **Time:** 150 to 340ms with `--ease` (quick to start, soft to land). Things leave faster than they came. No bounce, and nothing the person has to wait for.
+- **In place by default:** keyframes only say where something comes from (`from`), so the page is complete without them.
+- **From somewhere:** a menu grows from its button, a message rises from its sender's side, the panel slides in from its edge and its pages from the side you are going to, a new theme opens in a circle from the click.
+- **Moved, not laid out:** animate `transform` and `opacity`. When the sidebar or the panel opens, the page takes its new layout at once and glides there from where it was.
+- **At rest:** only live work, an open agent's portrait and an occasional blink move on their own.
+- **Reduced motion:** everything stops under `prefers-reduced-motion`; what changed is still shown, just at once.
+
+Most of it is CSS, under "motion" in `styles.css`. `lib/motion.ts` has what CSS can't do (things leaving, lists changing order), and `Glider` is the highlight that slides between tabs, segments and conversations.
+
 ## Do's and Don'ts
 
 - Use the CSS tokens for every surface and text color, and check both themes.
 - Keep agents recognizable: the same blob and color in the list, the chat and the panel.
 - Keep approvals in the conversation they belong to, with explicit decision buttons.
-- Animate only live state (working dots, the live line); everything stops under `prefers-reduced-motion`.
+- Animate only what "Motion" above allows, and check it with reduced motion on.
 - Check keyboard access, long names and text, and phone width before extending the UI.
 - Do not copy competitor artwork or icons, or imply that planned features work today.
 - Do not fill a real workspace with fabricated activity. Verification data belongs in an isolated test instance.

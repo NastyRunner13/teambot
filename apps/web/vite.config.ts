@@ -10,7 +10,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: api, ws: true, changeOrigin: true },
+      // The Host header stays the page's own: the server refuses requests whose page is at another address.
+      '/api': { target: api, ws: true },
     },
   },
 });

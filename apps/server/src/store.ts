@@ -334,6 +334,10 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX recordings_by_agent ON recordings (agent_id, started_at);
   `,
+  // 22: the time zone a routine's cron expression is in (the app and create_routine wrote them in UTC until now)
+  `
+  ALTER TABLE schedules ADD COLUMN timezone TEXT NOT NULL DEFAULT 'UTC';
+  `,
 ];
 
 type Row = Record<string, SQLInputValue>;
@@ -584,6 +588,7 @@ const toSchedule = (r: Row): Schedule => ({
   trigger: (r.trigger as Schedule['trigger']) ?? 'schedule',
   config: json<Schedule['config']>(r.config, {}),
   cron: String(r.cron),
+  timezone: String(r.timezone),
   prompt: String(r.prompt),
   skill: (r.skill as string) ?? null,
   readOnly: Number(r.read_only) === 1,
@@ -1336,8 +1341,8 @@ export class Store {
 
   // ── schedules ─────────────────────────────────────────────────────────
   createSchedule(
-    input: Omit<Schedule, 'id' | 'lastRunAt' | 'nextRunAt' | 'createdAt' | 'skill' | 'trigger' | 'readOnly' | 'token' | 'config' | 'hasSecret'> &
-      Partial<Pick<Schedule, 'skill' | 'trigger' | 'readOnly' | 'token' | 'config'>>,
+    input: Omit<Schedule, 'id' | 'lastRunAt' | 'nextRunAt' | 'createdAt' | 'skill' | 'trigger' | 'readOnly' | 'token' | 'config' | 'timezone' | 'hasSecret'> &
+      Partial<Pick<Schedule, 'skill' | 'trigger' | 'readOnly' | 'token' | 'config' | 'timezone'>>,
   ): Schedule {
     const s: Schedule = {
       ...input,
@@ -1346,14 +1351,15 @@ export class Store {
       skill: input.skill ?? null,
       readOnly: input.readOnly ?? false,
       token: input.token ?? null,
+      timezone: input.timezone ?? 'UTC',
       id: newId('sch'),
       lastRunAt: null,
       nextRunAt: null,
       createdAt: now(),
     };
     this.run(
-      `INSERT INTO schedules (id, agent_id, name, trigger, config, cron, prompt, skill, read_only, token, channel_id, enabled, last_run_at, created_at)
-       VALUES (:id, :agentId, :name, :trigger, :config, :cron, :prompt, :skill, :readOnly, :token, :channelId, :enabled, :lastRunAt, :createdAt)`,
+      `INSERT INTO schedules (id, agent_id, name, trigger, config, cron, timezone, prompt, skill, read_only, token, channel_id, enabled, last_run_at, created_at)
+       VALUES (:id, :agentId, :name, :trigger, :config, :cron, :timezone, :prompt, :skill, :readOnly, :token, :channelId, :enabled, :lastRunAt, :createdAt)`,
       s as unknown as Record<string, unknown>,
     );
     return s;
@@ -1367,7 +1373,7 @@ export class Store {
   }
   saveSchedule(s: Schedule) {
     this.run(
-      `UPDATE schedules SET name = :name, trigger = :trigger, config = :config, cron = :cron, prompt = :prompt, skill = :skill, read_only = :readOnly, token = :token,
+      `UPDATE schedules SET name = :name, trigger = :trigger, config = :config, cron = :cron, timezone = :timezone, prompt = :prompt, skill = :skill, read_only = :readOnly, token = :token,
        channel_id = :channelId, enabled = :enabled, last_run_at = :lastRunAt WHERE id = :id`,
       s as unknown as Record<string, unknown>,
     );

@@ -7,6 +7,34 @@ All notable changes to TeamBot are recorded here. The format follows [Keep a Cha
 ### Fixed
 - Offline model mode now appears as **Offline (echo)** in Settings and no longer shows the missing-key warning; the banner explains how to switch to real models.
 
+## [0.1.1] - 2026-12-25
+
+Security and reliability fixes, and an app that moves. **If you use team sign-in, upgrade now.** Then read **Changed**: three things may need a small step from you.
+
+### Security
+- **Sign-in applies to every way of writing an address.** With team sign-in on, some requests could reach the API without a session. If you run TeamBot with team sign-in, upgrade.
+- **Other websites can't use your TeamBot.** Requests and live connections from other sites' pages are refused, with sign-in on or off. With sign-in off, TeamBot also answers only on this computer's own addresses and `TEAMBOT_PUBLIC_URL`.
+- **Programs in `mcp.json` no longer receive the server's environment**, which holds the OpenRouter and master keys.
+
+### Added
+- **The app moves.** Messages, panels, menus, dialogs and tabs show where they come from and where they go, conversations glide to their new place in the list, and a new theme opens from where you click. Everything stays still if your system asks for reduced motion.
+- **Agents show how they're doing.** Their faces look around while they work, look up while they wait for you, sleep when paused, worry after an error and cheer when a job is done. In an open chat, the agent's eyes follow your pointer.
+- **First messages to pick from** in an empty chat with an agent.
+- **A button back to the latest message** when you scroll up, with a count of what came in since.
+- Approvals show your answer for a moment before they go, and a plan shows its progress as a ring.
+
+### Fixed
+- **Routines run at the time you picked.** Times were saved in UTC but read in the server's time zone, so they were hours off wherever that wasn't UTC. Each routine now has its own time zone and stays right through daylight saving.
+- **Agents can read long web pages.** A snapshot shows the text and elements around what is on screen instead of always the first 6,000 characters, `browser_snapshot` can show any part (`text_from`) or look for words (`find`), and scrolling reaches panes inside a page. This comes with the new agent computer image, which the server downloads by itself; if you build your own, run `pnpm computer:build` again.
+- **Long jobs keep the request they started with.** It stays word for word when older steps are summarized, and a summary that fails or is interrupted no longer deletes them.
+- Hints and timestamps are easier to read in both themes.
+- Telemetry and connected apps are told TeamBot's real version.
+
+### Changed
+- If you open TeamBot at a domain name with sign-in off, set `TEAMBOT_PUBLIC_URL` to that address.
+- A program in `mcp.json` that relied on a variable of the server's environment needs it in its `env`, for example `"env": { "GITHUB_TOKEN": "{{secret:GITHUB_TOKEN}}" }`.
+- A custom cron routine written for the server's local time is read as UTC, as the editor always said. Check its next run on its page.
+
 ## [0.1.0] - 2026-10-10
 
 The first release.
@@ -101,5 +129,6 @@ The first release.
 - Recordings drop query values, fragments and token-like path segments from page addresses, so a password sent by a GET form, a `?code=` or an `#access_token=` is never kept. No still is kept of a page whose address carried a stored secret.
 - Tool arguments containing null bytes are refused before anything runs.
 
-[Unreleased]: https://github.com/NastyRunner13/teambot/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/NastyRunner13/teambot/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/NastyRunner13/teambot/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/NastyRunner13/teambot/releases/tag/v0.1.0

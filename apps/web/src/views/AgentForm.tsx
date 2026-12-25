@@ -56,7 +56,7 @@ export function AgentFields({ draft, set }: { draft: Draft; set: (d: Partial<Dra
     <div className="agent-editor">
       <aside className="identity-preview">
         <div className="identity-avatar">
-          <Blob color={draft.color} shape={shapeOf(draft.avatar)} size={88} />
+          <Blob key={draft.avatar} color={draft.color} shape={shapeOf(draft.avatar)} size={88} alive />
         </div>
         <h2>{draft.name || 'Your agent'}</h2>
         <p>{draft.role || 'Give your teammate a role.'}</p>

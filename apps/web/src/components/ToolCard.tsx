@@ -146,7 +146,7 @@ function lookOf(c: ToolCall): Look {
 
 const STATE: Record<CallState, { icon: React.ReactNode; label: string }> = {
   running: { icon: <Loader2 size={12} className="spin" />, label: 'Working' },
-  ok: { icon: <Check size={12} />, label: 'Done' },
+  ok: { icon: <Check size={12} className="drawn" />, label: 'Done' },
   failed: { icon: <X size={12} />, label: 'Failed' },
   blocked: { icon: <Ban size={12} />, label: 'Blocked' },
   waiting: { icon: <ShieldQuestion size={12} />, label: 'Waiting for you' },

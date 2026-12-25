@@ -1,6 +1,6 @@
 {
   "name": "teambot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "An open-source office for AI agents: every agent gets its own computer and model, works with you and with each other in chats, and can't act without passing your rules.",
   "license": "Apache-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@teambot/computerd",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Tool API that runs inside each agent computer: shell, files, browser.",
   "type": "module",

@@ -33,7 +33,7 @@ Choose a frequency (every day, weekdays, weekends, certain days, every few hours
 0 8 1 * *       08:00 on the first of each month
 ```
 
-Times are in the **server's local time zone**. In Docker Compose that is UTC unless you set `TZ` for the container. The routine's page shows when it runs next. A run missed while the server was down is not made up later.
+Times are in **your time zone** when you make the routine, wherever the server runs, and stay the same through daylight saving. An agent that sets up a routine picks the zone (UTC if it doesn't know yours). A routine in another zone than yours says so. The routine's page shows when it runs next. A run missed while the server was down is not made up later.
 
 ## When a webhook is called
 

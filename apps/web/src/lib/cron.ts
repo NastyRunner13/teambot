@@ -1,18 +1,21 @@
-// Routines run on cron expressions in UTC, but people think in their own time. These turn a cron into words
-// ("Every day at 2:31 AM and 2:31 PM") and a schedule picked in local time into a cron, when one cron can say it.
+// Routines run on cron expressions in a time zone. These turn one into words ("Every day at 2:31 AM and 2:31 PM") and
+// a schedule picked in the editor into a cron. New routines are in the time zone of the person who makes them; ones in
+// UTC (all of them, until 0.1.1) are shown in the viewer's own time, and move to it when someone edits them.
 
 export type Frequency = 'daily' | 'weekdays' | 'weekends' | 'days' | 'hours' | 'minutes' | 'custom';
 
 export interface SimpleSchedule {
   frequency: Frequency;
-  /** Local times as "HH:MM" (daily, weekdays, weekends, days). */
+  /** Times as "HH:MM", in `timezone` (daily, weekdays, weekends, days). */
   times: string[];
-  /** Local days, 0 = Sunday (days). */
+  /** Days there, 0 = Sunday (days). */
   days: number[];
   /** Every this many hours or minutes. */
   every: number;
   /** The expression itself (custom). */
   cron: string;
+  /** The time zone all of this is in. */
+  timezone: string;
 }
 
 export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -20,6 +23,18 @@ const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const WEEKENDS = [0, 6];
 
+export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+/** Whether clocks in two zones always agree: one place can have two names (Asia/Calcutta and Asia/Kolkata). */
+export function sameClock(a: string, b: string): boolean {
+  if (a === b) return true;
+  const year = new Date().getFullYear();
+  const at = (timeZone: string, month: number) => new Date(Date.UTC(year, month, 1)).toLocaleString('en', { timeZone });
+  try {
+    return [0, 3, 6, 9].every((month) => at(a, month) === at(b, month));
+  } catch {
+    return false;
+  }
+}
 /** Minutes to add to a local time to get UTC (Date's offset, at today's daylight saving). */
 const offset = () => new Date().getTimezoneOffset();
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -48,55 +63,52 @@ function compress(days: number[]): string {
   return contiguous ? `${sorted[0]}-${sorted.at(-1)}` : sorted.join(',');
 }
 
-const blank = (cron: string): SimpleSchedule => ({ frequency: 'custom', times: ['09:00'], days: [1], every: 1, cron });
+const blank = (cron: string, timezone: string): SimpleSchedule => ({ frequency: 'custom', times: ['09:00'], days: [1], every: 1, cron, timezone });
 
-export function fromCron(cron: string): SimpleSchedule {
+export function fromCron(cron: string, timezone: string): SimpleSchedule {
   const f = cron.trim().split(/\s+/);
-  if (f.length !== 5) return blank(cron);
+  if (f.length !== 5) return blank(cron, timezone);
   const [min, hour, dom, month, dow] = f;
-  if (dom !== '*' || month !== '*') return blank(cron);
+  if (dom !== '*' || month !== '*') return blank(cron, timezone);
   const step = (s: string) => s.match(/^\*\/(\d+)$/)?.[1];
-  if (step(min) && hour === '*' && dow === '*') return { ...blank(cron), frequency: 'minutes', every: Number(step(min)) };
-  if (min === '0' && step(hour) && dow === '*') return { ...blank(cron), frequency: 'hours', every: Number(step(hour)) };
-  if (min === '0' && hour === '*' && dow === '*') return { ...blank(cron), frequency: 'hours', every: 1 };
-  if (!/^\d+$/.test(min)) return blank(cron);
+  if (step(min) && hour === '*' && dow === '*') return { ...blank(cron, timezone), frequency: 'minutes', every: Number(step(min)) };
+  if (min === '0' && step(hour) && dow === '*') return { ...blank(cron, timezone), frequency: 'hours', every: Number(step(hour)) };
+  if (min === '0' && hour === '*' && dow === '*') return { ...blank(cron, timezone), frequency: 'hours', every: 1 };
+  if (!/^\d+$/.test(min)) return blank(cron, timezone);
   const hours = expand(hour, 0, 23);
-  const utcDays = expand(dow.replace(/\b7\b/g, '0'), 0, 6);
-  if (!hours || utcDays === undefined) return blank(cron);
-  // Each UTC time as a local time, and how many days it moved.
+  const cronDays = expand(dow.replace(/\b7\b/g, '0'), 0, 6);
+  if (!hours || cronDays === undefined) return blank(cron, timezone);
+  // A routine in UTC, as a time here and how many days that moved it. Any other zone was picked on purpose.
+  const convert = timezone === 'UTC';
   const local = hours.map((h) => {
-    const total = h * 60 + Number(min) - offset();
+    const total = h * 60 + Number(min) - (convert ? offset() : 0);
     const inDay = ((total % 1440) + 1440) % 1440;
     return { time: `${pad(Math.floor(inDay / 60))}:${pad(inDay % 60)}`, shift: Math.floor(total / 1440) };
   });
   const times = local.map((l) => l.time).sort();
-  if (utcDays === null) return { ...blank(cron), frequency: 'daily', times };
-  if (local.some((l) => l.shift !== local[0].shift)) return blank(cron);
-  const days = shiftDays(utcDays, local[0].shift);
+  const zone = convert ? localZone() : timezone;
+  if (cronDays === null) return { ...blank(cron, timezone), frequency: 'daily', times, timezone: zone };
+  if (local.some((l) => l.shift !== local[0].shift)) return blank(cron, timezone);
+  const days = shiftDays(cronDays, local[0].shift);
   const frequency = sameSet(days, WEEKDAYS) ? 'weekdays' : sameSet(days, WEEKENDS) ? 'weekends' : days.length === 7 ? 'daily' : 'days';
-  return { ...blank(cron), frequency, times, days };
+  return { ...blank(cron, timezone), frequency, times, days, timezone: zone };
 }
 
-/** The cron for a schedule, or an error when one cron can't express it. */
+/** The cron for a schedule, in its time zone, or an error when one cron can't express it. */
 export function toCron(s: SimpleSchedule): { cron: string } | { error: string } {
   if (s.frequency === 'custom') return s.cron.trim() ? { cron: s.cron.trim() } : { error: 'Write a cron expression' };
   if (s.frequency === 'minutes') return { cron: s.every <= 1 ? '* * * * *' : `*/${s.every} * * * *` };
   if (s.frequency === 'hours') return { cron: s.every <= 1 ? '0 * * * *' : `0 */${s.every} * * *` };
   const times = [...new Set(s.times.filter((t) => /^\d{2}:\d{2}$/.test(t)))];
   if (!times.length) return { error: 'Add a time' };
-  const utc = times.map((t) => {
-    const [h, m] = t.split(':').map(Number);
-    const total = h * 60 + m + offset();
-    const inDay = ((total % 1440) + 1440) % 1440;
-    return { hour: Math.floor(inDay / 60), minute: inDay % 60, shift: Math.floor(total / 1440) };
-  });
-  if (utc.some((u) => u.minute !== utc[0].minute)) return { error: 'All times need the same minutes past the hour (e.g. 9:30 and 17:30)' };
-  const hours = [...new Set(utc.map((u) => u.hour))].sort((a, b) => a - b).join(',');
-  if (s.frequency === 'daily') return { cron: `${utc[0].minute} ${hours} * * *` };
-  const localDays = s.frequency === 'weekdays' ? WEEKDAYS : s.frequency === 'weekends' ? WEEKENDS : s.days;
-  if (!localDays.length) return { error: 'Pick at least one day' };
-  if (utc.some((u) => u.shift !== utc[0].shift)) return { error: 'In UTC these times fall on different days. Use “Every day”, or make two routines.' };
-  return { cron: `${utc[0].minute} ${hours} * * ${compress(shiftDays(localDays, utc[0].shift))}` };
+  const at = times.map((t) => t.split(':').map(Number));
+  const minute = at[0][1];
+  if (at.some(([, m]) => m !== minute)) return { error: 'All times need the same minutes past the hour (e.g. 9:30 and 17:30)' };
+  const hours = at.map(([h]) => h).sort((a, b) => a - b).join(',');
+  if (s.frequency === 'daily') return { cron: `${minute} ${hours} * * *` };
+  const days = s.frequency === 'weekdays' ? WEEKDAYS : s.frequency === 'weekends' ? WEEKENDS : s.days;
+  if (!days.length) return { error: 'Pick at least one day' };
+  return { cron: `${minute} ${hours} * * ${compress(days)}` };
 }
 
 export function formatTime(hhmm: string): string {
@@ -111,7 +123,7 @@ export function listWords(items: string[]): string {
 }
 
 export function describeSchedule(s: SimpleSchedule): string {
-  const at = `at ${listWords(s.times.map(formatTime))}`;
+  const at = `at ${listWords(s.times.map(formatTime))}${sameClock(s.timezone, localZone()) ? '' : ` (${s.timezone} time)`}`;
   switch (s.frequency) {
     case 'minutes':
       return s.every <= 1 ? 'Every minute' : `Every ${s.every} minutes`;
@@ -126,8 +138,8 @@ export function describeSchedule(s: SimpleSchedule): string {
     case 'days':
       return s.days.length === 1 ? `Every ${DAY_LONG[s.days[0]]} ${at}` : `${listWords(s.days.map((d) => DAY_SHORT[d]))} ${at}`;
     case 'custom':
-      return `Cron ${s.cron} (UTC)`;
+      return `Cron ${s.cron} (${s.timezone} time)`;
   }
 }
 
-export const describeCron = (cron: string) => describeSchedule(fromCron(cron));
+export const describeCron = (cron: string, timezone: string) => describeSchedule(fromCron(cron, timezone));

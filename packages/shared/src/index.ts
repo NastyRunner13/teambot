@@ -560,8 +560,10 @@ export interface Schedule {
   hasSecret?: boolean;
   /** Email and calendar routines: when TeamBot last looked, and what went wrong if it failed. */
   triggerStatus?: { checkedAt: string | null; error: string | null };
-  /** Cron expression (schedule triggers; empty for webhooks). */
+  /** Cron expression (schedule triggers; empty for webhooks), in `timezone`. */
   cron: string;
+  /** The time zone the cron expression is in, as an IANA name (Asia/Kolkata). UTC for routines from before 0.1.1. */
+  timezone: string;
   prompt: string;
   /** Skill the agent should load for this routine. */
   skill: string | null;

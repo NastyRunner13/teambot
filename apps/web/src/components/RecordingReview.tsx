@@ -7,6 +7,7 @@ import { describeAction, recordingClock, type Recording, type RecordingFrame, ty
 import { ApiError, api } from '../api';
 import { ago } from '../lib/format';
 import { memberName, useStore } from '../store';
+import { Glider } from './Glider';
 import { Markdown } from './Markdown';
 import { Modal } from './Modal';
 import { StopRecordingDialog } from './RecordControl';
@@ -174,6 +175,7 @@ export function RecordingReview({ id }: { id: string }) {
                   <button aria-pressed={preview} onClick={() => setPreview(true)}>
                     Preview
                   </button>
+                  <Glider />
                 </div>
               </div>
               {preview ? (

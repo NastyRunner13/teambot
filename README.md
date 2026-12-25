@@ -139,7 +139,7 @@ All settings are environment variables (see [.env.example](.env.example)):
 | `TEAMBOT_OFFLINE_MODELS` | (off) | `1` makes every agent answer with a canned echo, for trying the app without a key or cost. |
 | `TEAMBOT_GENERATIVE_UI` | (on) | `0` stops agents from drawing interfaces they write themselves; published components still work. |
 | `TEAMBOT_MASTER_KEY` | auto-generated | 32-byte base64 key for secrets (otherwise `data/master.key`). |
-| `TEAMBOT_PUBLIC_URL` | (none) | The address people open TeamBot at when it isn't this machine, e.g. `https://teambot.example.com`. Used for connector sign-in callbacks and secure cookies. |
+| `TEAMBOT_PUBLIC_URL` | (none) | The address people open TeamBot at when it isn't this machine, e.g. `https://teambot.example.com`. Used for connector sign-in callbacks and secure cookies, and needed to open TeamBot at a domain name while sign-in is off. |
 | `TEAMBOT_MCP_CONFIG` | `mcp.json` | Where to read local MCP servers from. |
 | `TEAMBOT_EGRESS_PORTS` | `18800-18999` | Ports for the per-agent egress proxies (agents with an internet allowlist). `TEAMBOT_EGRESS_BIND` / `TEAMBOT_EGRESS_HOST` set where the proxy listens and how computers reach it; the defaults work on the host and in Docker Compose. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | (off) | OTLP/HTTP endpoint for logs and traces. `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_SERVICE_NAME` work as usual. |

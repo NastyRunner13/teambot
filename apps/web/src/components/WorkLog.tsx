@@ -9,6 +9,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { Avatar } from './Avatar';
 import { useRunEvents } from './RunTimeline';
+import { Swap } from './Swap';
 import { ToolCard, ToolCards, toolCalls, type ToolCall } from './ToolCard';
 
 interface Outcome {
@@ -59,12 +60,23 @@ export function ProgressList({ steps, live = false }: { steps: ProgressStep[]; l
         const state = s.status === 'done' ? 'ok' : s.status === 'in_progress' && live ? 'running' : 'pending';
         return (
           <li key={i} className={`work-step ${state}`}>
-            <span className="work-step-icon">{state === 'ok' ? <Check size={12} /> : state === 'running' ? <Loader2 size={12} className="spin" /> : null}</span>
+            <span className="work-step-icon">{state === 'ok' ? <Check size={12} className="drawn" /> : state === 'running' ? <Loader2 size={12} className="spin" /> : null}</span>
             <span className="work-step-text">{s.text}</span>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** How far along a plan is, as a small ring that fills. The count beside it says the same in words. */
+function ProgressRing({ steps }: { steps: ProgressStep[] }) {
+  const done = steps.filter((s) => s.status === 'done').length / steps.length;
+  return (
+    <svg className="progress-ring" width={14} height={14} viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx="7" cy="7" r="5.5" />
+      <circle cx="7" cy="7" r="5.5" pathLength={1} style={{ strokeDashoffset: 1 - done }} />
+    </svg>
   );
 }
 
@@ -175,15 +187,16 @@ export function LiveWork({ run, showName, onOpenThread }: { run: Run; showName: 
   return (
     <div className={`live-work ${waiting ? 'waiting' : ''} ${open ? 'open' : ''}`}>
       <button type="button" className="work-toggle live" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {showName && agent ? <Avatar member={agent} size={18} /> : <span className={`live-orb ${waiting ? 'waiting' : ''}`} />}
+        {agent && <Avatar member={agent} size={26} status="mood" />}
         <span className="live-text">
-          {showName && agent && <strong>{agent.name} </strong>}
-          <span className={waiting ? '' : 'shimmer'}>
-            {doing}
-            {waiting ? '' : '…'}
-          </span>
-          {run.progress.length > 0 && <span className="faint"> · {progressCount(run.progress)}</span>}
-          {run.threadId && onOpenThread && <span className="faint"> · in a thread</span>}
+          {showName && agent && <strong>{agent.name}</strong>}
+          <Swap text={waiting ? doing : `${doing}…`} className={`ellipsis ${waiting ? '' : 'shimmer'}`} />
+          {run.progress.length > 0 && (
+            <span className="live-count">
+              <ProgressRing steps={run.progress} /> {progressCount(run.progress)}
+            </span>
+          )}
+          {run.threadId && onOpenThread && <span className="live-count">in a thread</span>}
         </span>
         <ChevronRight size={14} className="chev" />
       </button>
