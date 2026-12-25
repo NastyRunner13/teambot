@@ -127,6 +127,11 @@ function EventRow({ e }: { e: EventRecord }) {
     preview = d.handoff?.task;
   } else if (e.type === 'run.compacted') {
     text = 'Summarized older steps to save context';
+  } else if (e.type === 'run.compaction_failed') {
+    icon = <CircleAlert size={13} />;
+    cls = 'warn';
+    text = d.shortened ? "Couldn't summarize older steps, so shortened old results" : "Couldn't summarize older steps, so kept them all";
+    preview = d.error;
   } else if (e.type === 'budget.exceeded') {
     icon = <Wallet size={13} />;
     cls = 'warn';

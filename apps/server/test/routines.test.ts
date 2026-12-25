@@ -168,7 +168,7 @@ describe('routines agents set up', () => {
     const [tooOften, notCron, sixFields, person] = toolResults(app, manager.id);
     expect(tooOften).toBe('Error: Routines you set up can run at most every 15 minutes. For more often, ask a person to set it up in the routine editor.');
     expect(notCron).toContain('Error: Invalid cron expression "every hour"');
-    expect(sixFields).toBe('Error: Use a 5-field cron expression (minute hour day month weekday), in UTC.');
+    expect(sixFields).toBe('Error: Use a 5-field cron expression (minute hour day month weekday).');
     expect(person).toBe(`Error: ${owner.name} is a person; routines are run by agents.`);
     expect(models.requests.some((r) => r.model === 'test/reviewer')).toBe(false);
 
@@ -246,5 +246,76 @@ describe('routines agents set up', () => {
     const [routine] = app.store.listSchedules();
     expect(routine.enabled).toBe(true);
     expect(app.cron.withNextRun(routine).nextRunAt).not.toBeNull();
+  });
+});
+
+describe('the time a routine runs', () => {
+  const nextRun = (app: App, cron: string, timezone?: string) => {
+    const s = app.store.createSchedule({ agentId: addAgent(app, `A${Math.random().toString(36).slice(2, 8)}`).id, name: 'Brief', cron, prompt: 'x', channelId: null, enabled: true, ...(timezone ? { timezone } : {}) });
+    app.cron.reload();
+    return new Date(app.cron.withNextRun(app.store.getSchedule(s.id)!).nextRunAt!);
+  };
+  const clock = (d: Date, timeZone: string) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
+
+  it("is in the routine's own time zone, whatever the server's clock is set to", async () => {
+    const { app } = await setup();
+    const was = process.env.TZ;
+    try {
+      for (const server of ['Asia/Kolkata', 'America/New_York', 'UTC']) {
+        process.env.TZ = server;
+        // Routines saved before they had a time zone are in UTC.
+        expect(clock(nextRun(app, '30 3 * * *'), 'UTC'), server).toBe('03:30');
+        expect(clock(nextRun(app, '0 9 * * *', 'Asia/Kolkata'), 'Asia/Kolkata'), server).toBe('09:00');
+      }
+    } finally {
+      if (was === undefined) delete process.env.TZ;
+      else process.env.TZ = was;
+    }
+  });
+
+  it('stays the same through daylight saving', async () => {
+    const { app } = await setup();
+    const zone = 'America/New_York';
+    const s = app.store.createSchedule({ agentId: addAgent(app, 'Ops').id, name: 'Brief', cron: '0 9 * * *', timezone: zone, prompt: 'x', channelId: null, enabled: true });
+    app.cron.reload();
+    const days = app.cron.nextRuns(s.id, 366);
+    expect(new Set(days.map((d) => clock(d, zone)))).toEqual(new Set(['09:00']));
+    expect(new Set(days.map((d) => clock(d, 'UTC'))).size).toBe(2);
+  });
+
+  it('is saved with the zone it was picked in, and a made-up zone is refused', async () => {
+    const { app, server } = await setup();
+    const ops = addAgent(app, 'Ops');
+    const save = (body: object) => server.inject({ method: 'POST', url: '/api/schedules', payload: { agentId: ops.id, name: 'Brief', prompt: 'x', cron: '0 9 * * *', ...body } });
+    const made = (await save({ timezone: 'Asia/Kolkata' })).json();
+    expect(made.timezone).toBe('Asia/Kolkata');
+    expect(clock(new Date(made.nextRunAt), 'Asia/Kolkata')).toBe('09:00');
+    expect((await save({})).json().timezone).toBe('UTC');
+    const wrong = await save({ timezone: 'Mars/Olympus' });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.json().error).toContain('Mars/Olympus');
+    // Renaming it leaves its zone alone.
+    const renamed = await server.inject({ method: 'PATCH', url: `/api/schedules/${made.id}`, payload: { name: 'Morning brief' } });
+    expect(renamed.json()).toMatchObject({ name: 'Morning brief', cron: '0 9 * * *', timezone: 'Asia/Kolkata' });
+  });
+
+  it('can be set by an agent in the time zone of the person who asked', async () => {
+    const { app, models, owner } = await setup();
+    const ops = addAgent(app, 'Ops');
+    models.script('test/reviewer', [say('{"verdict":"allow","reason":"asked for"}')]);
+    models.script('test/ops', [
+      callTool('create_routine', { name: 'Brief', cron: '0 9 * * *', timezone: 'Mars/Olympus', prompt: 'Brief me.' }),
+      callTool('create_routine', { name: 'Brief', cron: '0 9 * * *', timezone: 'Asia/Kolkata', prompt: 'Brief me.' }),
+      say('Done.'),
+    ]);
+    app.workspace.postMessage({ channelId: general(app).id, authorId: owner.id, text: '@Ops brief me every day at 9, I am in India' });
+    await app.runtime.idle();
+    for (const a of app.store.listApprovals({ status: 'pending' })) app.runtime.resolveApproval(a.id, 'approve', null, owner.id);
+    await app.runtime.idle();
+    const [wrong, made] = toolResults(app, ops.id);
+    expect(wrong).toContain('Mars/Olympus');
+    expect(made).toContain('on "0 9 * * *" (Asia/Kolkata), next at ');
+    const [routine] = app.store.listSchedules();
+    expect(clock(new Date(app.cron.withNextRun(routine).nextRunAt!), 'Asia/Kolkata')).toBe('09:00');
   });
 });

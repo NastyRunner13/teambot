@@ -479,7 +479,7 @@ This is a **behavioral instruction**, rather than a server-side semantic classif
 
 ### Routines agents set up
 
-When a person asks for something to happen regularly, an agent sets up a time-based routine with `create_routine` (`tools/routine-tools.ts`), for itself or a teammate: a name, a 5-field cron in UTC and the prompt the agent gets each time. It reports in the group chat it was set up from, or, from a DM, in the DM between that person and the agent that runs it. The default policy has a reviewer check it (risk `external`, so a workspace with its own saved policy asks a person). It is refused, before anyone reviews it, when it would run more often than every 15 minutes (`MIN_ROUTINE_MINUTES`), when its agent already has 10 routines, or when the run asking is itself a routine's. `list_routines` shows routines the run may read about. `stop_routine` stops one the agent runs or set up: with `pause: true` it is paused, to bring back with `resume_routine`; otherwise a routine an agent set up is removed, and one a person made is only paused, so the person can resume or delete it. A routine's own run can't resume routines. Webhook, email, Slack and calendar routines still need a person, in the routine editor.
+When a person asks for something to happen regularly, an agent sets up a time-based routine with `create_routine` (`tools/routine-tools.ts`), for itself or a teammate: a name, a 5-field cron, the time zone it is in (UTC unless it says otherwise) and the prompt the agent gets each time. It reports in the group chat it was set up from, or, from a DM, in the DM between that person and the agent that runs it. The default policy has a reviewer check it (risk `external`, so a workspace with its own saved policy asks a person). It is refused, before anyone reviews it, when it would run more often than every 15 minutes (`MIN_ROUTINE_MINUTES`), when its agent already has 10 routines, or when the run asking is itself a routine's. `list_routines` shows routines the run may read about. `stop_routine` stops one the agent runs or set up: with `pause: true` it is paused, to bring back with `resume_routine`; otherwise a routine an agent set up is removed, and one a person made is only paused, so the person can resume or delete it. A routine's own run can't resume routines. Webhook, email, Slack and calendar routines still need a person, in the routine editor.
 
 The new agent:
 
@@ -522,7 +522,7 @@ Normal model calls use OpenRouter's `/chat/completions` endpoint, `tool_choice: 
 
 When the transcript's estimated size reaches `TEAMBOT_COMPACT_AT_TOKENS` (default 60,000), a utility model summarizes older steps. Recent messages remain verbatim, and the cut avoids separating tool calls from their results. Token estimation uses serialized character length, not the model's exact tokenizer.
 
-If summarization fails, older content is dropped with an explicit note. Compaction therefore makes long runs manageable but can lose detail. It changes the run transcript; it is separate from lasting Markdown memory. Its cost is logged.
+The request that started the run always stays word for word, beside the summary. If summarization fails, or the run is paused during it, the transcript stays as it was and a later step tries again; only a run at twice the limit has its old tool results shortened instead. Compaction makes long runs manageable but can lose detail of older steps. It changes the run transcript; it is separate from lasting Markdown memory. Its cost is logged.
 
 ### Images
 
@@ -584,7 +584,7 @@ The OpenRouter adapter is a non-streaming `fetch` request with a five-minute tim
 
 The estimate is `ceil(JSON.stringify(transcript).length / 3.5)`. It excludes the freshly built system prompt, tool schemas, and image bytes inserted for the model. It is therefore a heuristic threshold, not proof that a request fits the selected model's context window.
 
-The compactor keeps a tail targeting 35% of the configured threshold. It moves the cut forward past tool-result messages so retained results do not begin without their associated assistant call. Older messages are rendered for the utility model with clipping: user text 3,000 characters, assistant text 2,000, tool arguments 400, and tool-result text 1,500. The summary call permits up to 2,000 output tokens. The saved transcript becomes a `user` summary message followed by the retained tail.
+The compactor keeps a tail targeting 35% of the configured threshold. It moves the cut forward past tool-result messages so retained results do not begin without their associated assistant call. Older messages are rendered for the utility model with clipping: user text 3,000 characters, assistant text 2,000, tool arguments 400, and tool-result text 1,500. The summary call permits up to 2,000 output tokens. The saved transcript becomes the original request, a `user` summary message and the retained tail. A failed summary emits `run.compaction_failed` and is tried again once the transcript has grown by a tenth of the threshold.
 
 Screenshots are stored as files, with paths in `ToolMessage.images`. `toModelMessages()` reads the selected files, creates image data URLs, and adds multimodal **user** content on the way to the provider. It flushes images after the associated consecutive tool-result messages so it does not insert user content between an assistant tool-call batch and its required results. The saved transcript does not contain those base64 image messages.
 
@@ -884,9 +884,9 @@ The snapshot is a custom DOM-derived text format. The page-side collector:
 1. Removes existing `data-tb-ref` attributes.
 2. Queries anchors, buttons, inputs, textareas, selects, summaries, selected ARIA roles, and editable elements.
 3. Skips elements with negligible dimensions, hidden display/visibility, zero opacity, or disabled input state.
-4. Assigns sequential numeric refs to up to 200 included elements.
+4. Assigns sequential numeric refs to up to 200 included elements, the ones nearest to what is on screen, and says how many more there are above and below.
 5. Builds labels from attributes/labels/text and clips them to 100 characters; adds field values and checked state where applicable.
-6. Includes up to 6,000 characters of body text, URL/title, and scrolling information.
+6. Includes up to 6,000 characters of body text around what is on screen, URL/title, and scrolling information. The heading says which characters are shown; `text_from` shows any other part and `find` looks for words in the whole text (`page-text.ts`).
 
 An illustrative result looks like:
 
@@ -1096,7 +1096,7 @@ There are two configuration paths:
 | `mcp.json` | Local configuration listing command/arguments/environment or a remote URL/headers | A command runs beside the TeamBot server; HTTP calls are made by the server |
 | UI connector | Owner picks an app in the Connect apps marketplace or adds a remote MCP URL, then signs in (OAuth) or pastes a token if required | The TeamBot server connects to the remote service |
 
-Local stdio MCP servers do **not** run automatically inside each agent's isolated computer. They are server-side processes and inherit the configured server environment. Trust the command and service you configure accordingly.
+Local stdio MCP servers do **not** run automatically inside each agent's isolated computer. They are server-side processes. They get the basics of the server's environment (`PATH`, the home and temp folders, proxy settings) and what their entry's `env` names, never the server's own keys. They still act on the host with the server's permissions, so trust the command and service you configure accordingly.
 
 Connectors use the SDK for OAuth discovery, dynamic client registration when supported, PKCE, and token refresh. Saved credentials are reserved encrypted secrets. Sign-in-in-progress state includes an in-memory verifier and expires after 15 minutes; restart may require starting sign-in again. Failed token refresh removes usable tools and asks for a new human sign-in.
 
@@ -1188,7 +1188,7 @@ For agent history reads, `canSeeFrom()` also considers the **audience of the run
 
 Agents are shared by the team, rather than separate per-human tenants. Team memory, skill configuration, shared files, and agent computers are workspace resources. A private message's content can become shared if intentionally copied into memory/files or sent elsewhere. The system does not provide automatic information-flow tracking for every piece of text.
 
-Agent computers are intended to be kept away from the TeamBot API by firewall rules, and the API rejects known computer addresses in the shared-network setup. Browser-origin checks reject cross-site changes in team mode. These are complementary controls, not a guarantee that every external integration is safe.
+Agent computers are intended to be kept away from the TeamBot API by firewall rules, and the API rejects known computer addresses in the shared-network setup. Requests and live connections from other sites' pages are refused, with sign-in on or off (`origin.ts`). With sign-in off, so are requests to a domain name other than `TEAMBOT_PUBLIC_URL`, which stops DNS rebinding. These are complementary controls, not a guarantee that every external integration is safe.
 
 ### Visibility checks at agent and API boundaries
 
@@ -1345,7 +1345,7 @@ These are not pre-reserved exact dollar limits: a permitted in-flight call or co
 
 At the step limit, the run is marked completed with a message asking the human to continue; that status does not imply the original task was fully finished. The next message to that agent in the same conversation starts a run that carries over the stopped run's transcript and checklist, so "continue" resumes the work rather than rebuilding it (compaction keeps the carried transcript within `TEAMBOT_COMPACT_AT_TOKENS`). Failed and cancelled runs are not carried over. A progress checklist's count is independent of model-call count. Updating it is excluded from displayed action counts.
 
-Budget days/months reset in **UTC**. Midnight UTC is **05:30 in Asia/Kolkata**. Cron timing is a separate server-timezone matter.
+Budget days/months reset in **UTC**. Midnight UTC is **05:30 in Asia/Kolkata**. Routines run in their own time zone, whatever the server's is.
 
 ### Run counters versus budget accounting
 
@@ -1593,7 +1593,7 @@ Sources: [feature map](FEATURE_MAP.md), [README](../README.md), [license](../LIC
 
 **What does a budget include?** Recorded OpenRouter agent, compaction, and reviewer usage. It excludes SaaS purchases, infrastructure, and coding-CLI provider usage.
 
-**What time do daily caps reset?** Midnight UTC, or 05:30 in Asia/Kolkata. Routine cron scheduling uses the server process timezone in the current implementation.
+**What time do daily caps reset?** Midnight UTC, or 05:30 in Asia/Kolkata. Routines run in their own time zone.
 
 **Is everything auditable?** Messages and governed run/model/tool decisions are logged. The system does not capture a full video or each internal CLI action, and its append-only log is not cryptographically tamper-proof.
 

@@ -4,6 +4,21 @@ All notable changes to TeamBot are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Security
+- **Sign-in applies to every way of writing an address.** With team sign-in on, some requests could reach the API without a session. If you run TeamBot with team sign-in, upgrade.
+- **Other websites can't use your TeamBot.** Requests and live connections from other sites' pages are refused, with sign-in on or off. With sign-in off, TeamBot also answers only on this computer's own addresses and `TEAMBOT_PUBLIC_URL`.
+- **Programs in `mcp.json` no longer receive the server's environment**, which holds the OpenRouter and master keys.
+
+### Fixed
+- **Routines run at the time you picked.** Times were saved in UTC but read in the server's time zone, so they were hours off wherever that wasn't UTC. Each routine now has its own time zone and stays right through daylight saving.
+- **Agents can read long web pages.** A snapshot shows the text and elements around what is on screen instead of always the first 6,000 characters, `browser_snapshot` can show any part (`text_from`) or look for words (`find`), and scrolling reaches panes inside a page. Needs the new agent computer image.
+- **Long jobs keep the request they started with.** It stays word for word when older steps are summarized, and a summary that fails or is interrupted no longer deletes them.
+
+### Changed
+- If you open TeamBot at a domain name with sign-in off, set `TEAMBOT_PUBLIC_URL` to that address.
+- A program in `mcp.json` that relied on a variable of the server's environment needs it in its `env`, for example `"env": { "GITHUB_TOKEN": "{{secret:GITHUB_TOKEN}}" }`.
+- A custom cron routine written for the server's local time is read as UTC, as the editor always said. Check its next run on its page.
+
 ## [0.1.0] - 2026-10-10
 
 The first release.

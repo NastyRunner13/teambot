@@ -45,6 +45,7 @@ Servers that run as a local program, or that you'd rather configure in a file, g
 
 - `command`/`args`/`env` start a program that talks MCP over stdio. `url`/`headers` connect to a remote server.
 - Values can use `{{secret:NAME}}` for secrets stored in **Settings → Secrets**, so tokens stay out of the file.
+- A program gets only the basics of the server's environment (`PATH`, home and temp folders, proxy settings), so it never sees your OpenRouter or master key. Name anything else it needs in its `env`, for example `"env": { "GITHUB_TOKEN": "{{secret:GITHUB_TOKEN}}" }`.
 - `mcp.json` is git-ignored. Don't commit it.
 - **Local servers run on the TeamBot host, not inside an agent's computer.** A filesystem or shell server there acts on your machine with the server's permissions. Only add servers you'd trust with that, and point them at narrow folders.
 

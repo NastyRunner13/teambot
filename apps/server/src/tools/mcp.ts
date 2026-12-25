@@ -161,6 +161,18 @@ class VaultAuth implements OAuthClientProvider {
 const refused = (err: unknown, UnauthorizedError: abstract new (...args: never[]) => Error) =>
   err instanceof UnauthorizedError || [401, 403].includes((err as { code?: number } | undefined)?.code ?? 0);
 
+/**
+ * What a program from mcp.json gets from this server's environment, besides the basics the SDK always passes on (PATH,
+ * the home and temp folders, the user's name). Never everything: the server's holds the OpenRouter and master keys.
+ * Anything else a program needs is named in its own `env`.
+ */
+const INHERITED_ENV = [
+  'PATHEXT', 'COMSPEC', 'TMP', 'TMPDIR', 'PROGRAMDATA', 'PROGRAMFILES(X86)', 'LANG', 'LC_ALL', 'TZ', 'DOCKER_HOST',
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
+  'NODE_EXTRA_CA_CERTS', 'NODE_USE_SYSTEM_CA', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+];
+const inheritedEnv = () => Object.fromEntries(INHERITED_ENV.flatMap((k) => (process.env[k] === undefined ? [] : [[k, process.env[k]]]))) as Record<string, string>;
+
 /** "fetch failed" says nothing; name the address and the network error underneath. */
 function connectError(err: unknown, url: string): string {
   const code = (err as { cause?: { code?: string } })?.cause?.code;
@@ -222,7 +234,7 @@ export class McpManager {
           : new StdioClientTransport({
               command: resolved.command,
               args: resolved.args ?? [],
-              env: { ...(process.env as Record<string, string>), ...resolved.env },
+              env: { ...inheritedEnv(), ...resolved.env },
               stderr: 'ignore',
             });
       await client.connect(transport);

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Agent, RoutineTrigger, Schedule } from '@teambot/shared';
 import { api } from '../../api';
-import { DAY_SHORT, describeCron, describeSchedule, fromCron, toCron, type Frequency, type SimpleSchedule } from '../../lib/cron';
+import { DAY_SHORT, describeCron, describeSchedule, fromCron, localZone, toCron, type Frequency, type SimpleSchedule } from '../../lib/cron';
 import { ago, until } from '../../lib/format';
 import { useStore } from '../../store';
 import { PanelPage, Switch } from './PanelPage';
@@ -82,7 +82,7 @@ export function whenItRuns(s: Schedule): string {
   const c = s.config;
   switch (s.trigger) {
     case 'schedule':
-      return describeCron(s.cron);
+      return describeCron(s.cron, s.timezone);
     case 'webhook':
       return 'Whenever its webhook is called';
     case 'email':
@@ -97,7 +97,7 @@ export function whenItRuns(s: Schedule): string {
 const blankForm = () => ({
   name: '',
   trigger: 'schedule' as RoutineTrigger,
-  schedule: fromCron('0 9 * * 1-5'),
+  schedule: fromCron('0 9 * * 1-5', localZone()),
   prompt: '',
   channelId: '',
   skill: '',
@@ -113,7 +113,7 @@ const formFrom = (s: Schedule): Form => {
     ...blank,
     name: s.name,
     trigger: s.trigger,
-    schedule: s.trigger === 'schedule' ? fromCron(s.cron) : blank.schedule,
+    schedule: s.trigger === 'schedule' ? fromCron(s.cron, s.timezone) : blank.schedule,
     prompt: s.prompt,
     channelId: s.channelId ?? '',
     skill: s.skill ?? '',
@@ -132,11 +132,10 @@ const FREQUENCIES: { value: Frequency; label: string }[] = [
   { value: 'custom', label: 'Custom (cron)' },
 ];
 
-/** Pick when a scheduled routine runs, in your own time zone. */
+/** Pick when a scheduled routine runs, in its time zone (your own, for a new one). */
 function ScheduleBuilder({ value, onChange, error }: { value: SimpleSchedule; onChange: (s: SimpleSchedule) => void; error: string | null }) {
   const set = (patch: Partial<SimpleSchedule>) => onChange({ ...value, ...patch });
   const f = value.frequency;
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div className="field schedule-builder">
       <label htmlFor="routine-frequency">When to run</label>
@@ -147,7 +146,9 @@ function ScheduleBuilder({ value, onChange, error }: { value: SimpleSchedule; on
         onChange={(e) => {
           const frequency = e.target.value as Frequency;
           const now = toCron(value);
-          set({ frequency, ...(frequency === 'custom' && 'cron' in now ? { cron: now.cron } : {}) });
+          // Times are only picked now, so a routine that had none (every 2 hours, in UTC) takes the person's zone.
+          const timed = frequency !== 'custom' && frequency !== 'hours' && frequency !== 'minutes';
+          set({ frequency, ...(frequency === 'custom' && 'cron' in now ? { cron: now.cron } : {}), ...(timed && value.timezone === 'UTC' ? { timezone: localZone() } : {}) });
         }}
       >
         {FREQUENCIES.map((o) => (
@@ -210,7 +211,7 @@ function ScheduleBuilder({ value, onChange, error }: { value: SimpleSchedule; on
       ) : (
         <span className="hint">
           {describeSchedule(value)}
-          {f === 'custom' ? ' — e.g. 0 9 * * 1-5 is weekdays at 09:00 UTC' : f === 'hours' || f === 'minutes' ? '' : ` · your time (${zone})`}
+          {f === 'custom' ? ' — e.g. 0 9 * * 1-5 is weekdays at 09:00 there' : f === 'hours' || f === 'minutes' ? '' : ` · ${value.timezone}`}
         </span>
       )}
     </div>
@@ -481,6 +482,7 @@ export function RoutineEditor({ agentId, id }: { agentId: string; id: string | n
         prompt: form.prompt,
         readOnly: form.readOnly,
         cron: cron.cron,
+        ...(t === 'schedule' ? { timezone: form.schedule.timezone } : {}),
         config: configFor(),
         ...(form.secret.trim() ? { secret: form.secret.trim() } : {}),
         channelId: form.channelId || null,
