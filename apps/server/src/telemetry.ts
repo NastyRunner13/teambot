@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import type { EventRecord } from '@teambot/shared';
 import type { App } from './app.js';
+import { VERSION } from './config.js';
 import { errorMessage } from './util.js';
 
 const FLUSH_MS = 5000;
@@ -211,14 +212,14 @@ export class Telemetry {
   }
 
   private resource() {
-    return { attributes: attrs({ 'service.name': this.service, 'service.version': '0.1.0' }) };
+    return { attributes: attrs({ 'service.name': this.service, 'service.version': VERSION }) };
   }
 
   async flush() {
     if (!this.enabled) return;
     const logs = this.logs.splice(0);
     const spans = this.spans.splice(0);
-    const scope = { name: 'teambot', version: '0.1.0' };
+    const scope = { name: 'teambot', version: VERSION };
     try {
       if (logs.length) await this.post(`${this.endpoint}/v1/logs`, { resourceLogs: [{ resource: this.resource(), scopeLogs: [{ scope, logRecords: logs }] }] }, this.headers);
       if (spans.length) await this.post(`${this.endpoint}/v1/traces`, { resourceSpans: [{ resource: this.resource(), scopeSpans: [{ scope, spans }] }] }, this.headers);

@@ -1,6 +1,6 @@
 {
   "name": "@teambot/shared",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Types shared by the TeamBot server and web app.",
   "type": "module",

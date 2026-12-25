@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { App } from '../src/app.js';
+import { VERSION } from '../src/config.js';
 import { callTool, say } from '../src/models/scripted.js';
 import { traceIdFor } from '../src/telemetry.js';
 import { addAgent, general, testApp } from './helpers.js';
@@ -32,6 +33,7 @@ describe('OpenTelemetry export', () => {
     const records = logs.body.resourceLogs[0].scopeLogs[0].logRecords;
     expect(records.map((r: any) => r.body.stringValue)).toContain('tool.finished');
     expect(logs.body.resourceLogs[0].resource.attributes).toContainEqual({ key: 'service.name', value: { stringValue: 'teambot' } });
+    expect(logs.body.resourceLogs[0].resource.attributes).toContainEqual({ key: 'service.version', value: { stringValue: VERSION } });
 
     const spans = posts.find((p) => p.url.endsWith('/v1/traces'))!.body.resourceSpans[0].scopeSpans[0].spans;
     const run = app.store.listRuns({})[0];
