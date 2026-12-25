@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -276,5 +279,36 @@ describe('connectors', () => {
     expect(denied.body).toContain('&#60;b&#62;nope');
     expect((await server.inject({ method: 'GET', url: '/api/connectors/callback?code=x&state=forged' })).body).toContain('Sign-in failed');
     await server.close();
+  });
+});
+
+describe('programs from mcp.json', () => {
+  it("get the environment their entry names, never the server's keys", async () => {
+    const { app } = testApp();
+    current = app;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teambot-mcp-'));
+    const seen = path.join(dir, 'seen.json');
+    const config = path.join(dir, 'mcp.json');
+    app.vault.set('NOTES_TOKEN', 'token-from-the-vault');
+    // Names only, so a failure never prints this machine's environment.
+    const program = `require('fs').writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ names: Object.keys(process.env), token: process.env.NOTES_TOKEN }))`;
+    fs.writeFileSync(config, JSON.stringify({ mcpServers: { probe: { command: process.execPath, args: ['-e', program], env: { NOTES_TOKEN: '{{secret:NOTES_TOKEN}}' } } } }));
+    const keys = { OPENROUTER_API_KEY: 'sk-or-secret', TEAMBOT_MASTER_KEY: 'master-secret', SOME_OTHER_TOKEN: 'other-secret' };
+    const was = { ...process.env };
+    Object.assign(process.env, keys);
+    try {
+      await new McpManager(config, app.vault, app.store, app.bus, 'http://localhost:8787').start();
+    } finally {
+      for (const k of Object.keys(keys)) {
+        if (was[k] === undefined) delete process.env[k];
+        else process.env[k] = was[k];
+      }
+    }
+    const env = JSON.parse(fs.readFileSync(seen, 'utf8')) as { names: string[]; token?: string };
+    expect(env.token).toBe('token-from-the-vault');
+    expect(env.names.filter((n) => n in keys)).toEqual([]);
+    // Programs still need to be found.
+    expect(env.names.some((n) => n.toUpperCase() === 'PATH')).toBe(true);
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });
