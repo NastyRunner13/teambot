@@ -108,6 +108,14 @@ Set `TEAMBOT_PUBLIC_URL` to the address people open TeamBot at, and restart.
 
 Secrets are encrypted with `data/master.key` (or `TEAMBOT_MASTER_KEY`). Move or restore the key together with the database. Without the original key, delete those secrets and enter them again.
 
+### "TeamBot doesn't know the address …"
+
+With sign-in off, TeamBot answers only on this computer's own addresses (`localhost`, an IP address, a name without dots), so that other websites can't reach it. If you open it at a domain name, set `TEAMBOT_PUBLIC_URL` to that address and restart.
+
+### "Request from another site refused"
+
+The page's address and the one TeamBot sees differ, usually because a reverse proxy changes the `Host` header. Make it pass the header on (see [Deployment](deployment.md)), or set `TEAMBOT_PUBLIC_URL`.
+
 ### The web app shows a blank page
 
 - After pulling changes, run `pnpm build`. `pnpm start` serves `apps/web/dist` as it was last built.
