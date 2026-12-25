@@ -13,6 +13,7 @@ import { AuthError, SESSION_COOKIE, SESSION_MAX_AGE_S } from './auth.js';
 import { ComponentError, DraftInput } from './components.js';
 import { PageConflict, PageError } from './pages.js';
 import { RecordingError } from './recordings.js';
+import { knownHost, sameSite } from './origin.js';
 import { DEFAULT_POLICY_YAML } from './policy.js';
 import { CronScheduler, MAX_QUEUED_EVENTS, newHookToken, tokenMatches } from './runtime/cron.js';
 import { addAgent, nameTaken, removeAgent } from './runtime/agents.js';
@@ -177,22 +178,28 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
   const PUBLIC = [/^\/api\/auth(\/|\?|$)/, /^\/api\/hooks\//];
   /** Workspace settings only an owner may change. */
   const OWNER_ONLY = /^\/api\/(policy|secrets|connectors|bridges|budget|team|components)(\/|\?|$)/;
-  const sameSite = (origin: string, host: string | undefined) => {
-    try {
-      return new URL(origin).host === host || new URL(origin).origin === cfg.publicUrl;
-    } catch {
-      return false;
-    }
-  };
 
   server.addHook('onRequest', async (req, reply) => {
-    if (!req.url.startsWith('/api/')) return;
+    // The route that will answer, not the address as it was sent: one route can be written in several ways.
+    const route = req.routeOptions.url ?? req.url;
+    if (!route.startsWith('/api/')) return;
     // Agent computers share a Docker network with the server in the Compose setup. Their firewall keeps them off it;
     // this is the second lock: the API acts as the owner when sign-in is off, so it never answers a computer.
     if (computers.isComputerAddress(req.socket.remoteAddress)) return reply.code(403).send({ error: 'Agent computers cannot use the TeamBot API' });
+    const { origin, host, upgrade } = req.headers;
+    const reads = (req.method === 'GET' || req.method === 'HEAD') && !upgrade;
     // Interfaces agents draw run in sandboxed frames, whose requests say "Origin: null". With sign-in off the API acts as
     // the owner, so nothing from such a frame may change anything (the frames also forbid network requests).
-    if (req.headers.origin === 'null' && req.method !== 'GET' && req.method !== 'HEAD') return reply.code(403).send({ error: 'Requests from sandboxed frames are refused' });
+    if (origin === 'null' && !reads) return reply.code(403).send({ error: 'Requests from sandboxed frames are refused' });
+    // Webhooks come from elsewhere by design, with their own token. Nothing else answers another site's pages: no changes,
+    // and no live connections, which browsers let any page open.
+    if (!route.startsWith('/api/hooks/')) {
+      if (origin && origin !== 'null' && !sameSite(origin, host, cfg.publicUrl)) return reply.code(403).send({ error: 'Request from another site refused' });
+      // With sign-in on this isn't needed: a page at another name has no session cookie to send.
+      if (!app.auth.teamMode && !knownHost(host, cfg.publicUrl)) {
+        return reply.code(403).send({ error: `TeamBot doesn't know the address ${host}. If you open it there, set TEAMBOT_PUBLIC_URL to that address and restart the server.` });
+      }
+    }
     if (!app.auth.teamMode) return;
     const token = cookie(req, SESSION_COOKIE);
     const human = app.auth.session(token);
@@ -200,12 +207,10 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
       req.human = human;
       req.sessionToken = token;
     }
-    if (PUBLIC.some((re) => re.test(req.url))) return;
+    if (PUBLIC.some((re) => re.test(route))) return;
     if (!human) return reply.code(401).send({ error: 'Sign in to continue' });
-    if (req.method === 'GET' || req.method === 'HEAD') return;
-    // The cookie is SameSite=Lax; also refuse changes that a browser says came from another site.
-    if (req.headers.origin && !sameSite(req.headers.origin, req.headers.host)) return reply.code(403).send({ error: 'Request from another site refused' });
-    if (human.role !== 'owner' && OWNER_ONLY.test(req.url)) return reply.code(403).send({ error: 'Only the workspace owner can change this' });
+    if (reads) return;
+    if (human.role !== 'owner' && OWNER_ONLY.test(route)) return reply.code(403).send({ error: 'Only the workspace owner can change this' });
   });
 
   server.get('/api/auth', async (req) => ({ teamMode: app.auth.teamMode, me: app.auth.teamMode ? (req.human ?? null) : workspace.owner() }));

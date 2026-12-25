@@ -114,6 +114,12 @@ describe('team mode', () => {
     expect((await bob.call('POST', '/api/team/invites', {})).statusCode).toBe(403);
     expect((await bob.call('POST', '/api/system/pause')).statusCode).toBe(200);
 
+    // Writing the address differently reaches the same routes, so it gets the same checks.
+    expect((await server.inject({ url: '/%61pi/bootstrap' })).statusCode).toBe(401);
+    expect((await server.inject({ method: 'PUT', url: '/%61pi/secrets/PLANTED', payload: { value: 'planted' } })).statusCode).toBe(401);
+    expect((await bob.call('PUT', '/api/%73ecrets/PLANTED', { value: 'planted' })).statusCode).toBe(403);
+    expect(app.vault.names()).not.toContain('PLANTED');
+
     // Changes that a browser says came from another site are refused.
     expect((await alice.call('POST', '/api/system/resume', {}, { origin: 'https://evil.example', host: 'localhost:8787' })).statusCode).toBe(403);
     expect((await alice.call('POST', '/api/system/resume', {}, { origin: 'http://localhost:8787', host: 'localhost:8787' })).statusCode).toBe(200);
