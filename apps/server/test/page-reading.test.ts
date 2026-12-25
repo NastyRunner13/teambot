@@ -79,7 +79,15 @@ describe.skipIf(!chrome)('reading web pages in a real browser', () => {
     proc.kill();
     site.close();
     await gone;
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Chrome's helper processes can write to the profile for a moment after it has gone. A folder left in the temp
+    // folder is no reason to fail.
+    for (let i = 0; i < 25 && fs.existsSync(profile); i++) {
+      try {
+        fs.rmSync(profile, { recursive: true, force: true });
+      } catch {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
   }, 30_000);
 
   it('shows the part of a long page that is on screen', async () => {
