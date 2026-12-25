@@ -121,7 +121,7 @@ export function computerTools(): ToolDef[] {
     defineTool({
       name: 'browser_navigate',
       description:
-        'Open a URL in your browser (humans can watch it live). Returns a snapshot: page text plus numbered interactive elements you can click or type into.',
+        'Open a URL in your browser (humans can watch it live). Returns a snapshot: page text plus numbered interactive elements you can click or type into. On a long page it shows the text around what is on screen: read the rest with browser_snapshot (text_from, find) or by scrolling.',
       risk: 'read',
       untrusted: true,
       schema: z.object({ url: z.string().min(1) }),
@@ -132,11 +132,16 @@ export function computerTools(): ToolDef[] {
 
     defineTool({
       name: 'browser_snapshot',
-      description: 'Get a fresh snapshot of the current page (text + numbered interactive elements). Element numbers change after every snapshot.',
+      description:
+        'Get a fresh snapshot of the current page: text and numbered interactive elements, around what is on screen. Read a long page without scrolling by asking for its text from any character on, or look for words in all of it. Element numbers change after every snapshot.',
       risk: 'read',
       untrusted: true,
-      schema: z.object({}),
-      execute: (_a, ctx) => browserCall(ctx, '/browser/snapshot'),
+      schema: z.object({
+        text_from: z.number().int().min(0).optional().describe('Show the page text from this character on (the last snapshot says where its text ended). With find, search from there'),
+        find: z.string().trim().min(1).max(200).optional().describe('Words to look for in the whole page text: says where they appear and shows the text around the first'),
+      }),
+      summarize: (a) => (a.find ? `Look for "${a.find}" on the page` : a.text_from ? 'Read more of the page' : 'Look at the page'),
+      execute: (a, ctx) => browserCall(ctx, '/browser/snapshot', { from: a.text_from, find: a.find }),
     }),
 
     defineTool({
