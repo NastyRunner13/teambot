@@ -7,7 +7,7 @@ import type { App } from '../app.js';
  * Events that carry `costUsd` / `inputTokens` / `outputTokens` for a model call. `recording.drafted` (a skill drafted
  * from a person's recording) has no agent in its scope: a person asked for it, so it counts toward the workspace only.
  */
-export const COST_EVENTS = ['llm.response', 'run.compacted', 'tool.reviewed', 'recording.drafted'];
+export const COST_EVENTS = ['llm.response', 'run.compacted', 'run.compaction_failed', 'tool.reviewed', 'recording.drafted'];
 
 export const startOfDay = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())).toISOString();
 export const startOfMonth = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
