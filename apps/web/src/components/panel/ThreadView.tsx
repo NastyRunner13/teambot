@@ -2,8 +2,9 @@
 import { useEffect, useState } from 'react';
 import type { Message } from '@teambot/shared';
 import { api } from '../../api';
+import { useOpenedWith } from '../../lib/motion';
 import { useStore } from '../../store';
-import { ApprovalCard } from '../ApprovalCard';
+import { ApprovalCard, useAnswers } from '../ApprovalCard';
 import { Composer } from '../Composer';
 import { MessageList, useStickToBottom } from '../Conversation';
 import { LiveWork } from '../WorkLog';
@@ -20,6 +21,7 @@ export function ThreadView({ rootId }: { rootId: string }) {
   const approvals = useStore((s) => s.approvals);
   const [root, setRoot] = useState<Message | null>(cached ?? null);
   const { scroller, content, onScroll, pin } = useStickToBottom(rootId);
+  const opened = useOpenedWith(rootId, replies, useStore((s) => rootId in s.threads));
 
   useEffect(() => {
     api
@@ -31,7 +33,10 @@ export function ThreadView({ rootId }: { rootId: string }) {
 
   const shown = cached ?? root;
   const live = Object.values(runs).filter((r) => r.threadId === rootId);
-  const waiting = approvals.filter((a) => live.some((r) => r.id === a.runId));
+  const waiting = useAnswers(
+    approvals.filter((a) => live.some((r) => r.id === a.runId)),
+    rootId,
+  );
 
   async function send(text: string, attachments: string[]) {
     if (!shown) return;
@@ -52,12 +57,12 @@ export function ThreadView({ rootId }: { rootId: string }) {
           <div className="thread-divider">
             {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
           </div>
-          <MessageList messages={replies} />
+          <MessageList messages={replies} opened={opened} />
           {live.map((r) => (
             <LiveWork key={r.id} run={r} showName />
           ))}
-          {waiting.map((a) => (
-            <ApprovalCard key={a.id} approval={a} />
+          {waiting.map(({ approval, answer }) => (
+            <ApprovalCard key={approval.id} approval={approval} answer={answer} />
           ))}
         </div>
       </div>

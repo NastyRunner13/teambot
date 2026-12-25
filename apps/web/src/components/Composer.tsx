@@ -3,6 +3,7 @@ import { ArrowUp, LoaderCircle, Paperclip, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { bytes } from '../lib/format';
+import { play } from '../lib/motion';
 import { useStore } from '../store';
 import { Avatar } from './Avatar';
 
@@ -45,6 +46,7 @@ export function Composer({
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const arrow = useRef<SVGSVGElement>(null);
 
   const options = useMemo(() => {
     if (query === null) return [];
@@ -106,6 +108,8 @@ export function Composer({
   async function send() {
     if (!ready) return;
     setSending(true);
+    // Off it goes, and the next one is ready.
+    play(arrow.current, [{ transform: 'none' }, { transform: 'translateY(-26px)', offset: 0.45 }, { transform: 'translateY(26px)', offset: 0.451 }, { transform: 'none' }], 420);
     try {
       await onSend(text.trim(), files.map((f) => f.path!));
       setText('');
@@ -212,7 +216,7 @@ export function Composer({
             }}
           />
           <button type="button" className="send-button" title="Send (Enter) · new line: Shift+Enter" aria-label={sending ? 'Sending message' : 'Send message'} disabled={!ready} onClick={send}>
-            <ArrowUp size={18} strokeWidth={2.4} />
+            <ArrowUp ref={arrow} size={18} strokeWidth={2.4} />
           </button>
         </div>
       </div>

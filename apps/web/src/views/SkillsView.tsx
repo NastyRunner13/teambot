@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import type { Skill } from '@teambot/shared';
 import { api } from '../api';
+import { Glider } from '../components/Glider';
 import { Markdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { RecordingReview } from '../components/RecordingReview';
@@ -148,6 +149,7 @@ function Editor({ name }: { name: string }) {
           <button aria-pressed={preview} onClick={() => setPreview(true)}>
             Preview
           </button>
+          <Glider />
         </div>
       </div>
       {preview ? (

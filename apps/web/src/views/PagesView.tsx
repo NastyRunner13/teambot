@@ -10,6 +10,7 @@ import { locateAnchor, type Channel, type CommentThread, type Page } from '@team
 import { api } from '../api';
 import { Avatar } from '../components/Avatar';
 import { Conversation } from '../components/Conversation';
+import { Glider } from '../components/Glider';
 import { Markdown } from '../components/Markdown';
 import { MenuButton, MenuItem, MenuSeparator } from '../components/Menu';
 import { PageComments, selectionProblem, type CommentDraft } from '../components/PageComments';
@@ -342,6 +343,7 @@ function PageEditor({ page }: { page: Page }) {
             <button aria-pressed={mode === 'read'} onClick={() => setMode('read')}>
               Preview
             </button>
+            <Glider />
           </div>
           <button className={`btn sm pill ${side === 'comments' ? 'active' : ''}`} aria-pressed={side === 'comments'} onClick={() => setSide(side === 'comments' ? null : 'comments')}>
             <MessagesSquare size={14} /> Comments{openComments ? ` · ${openComments}` : ''}

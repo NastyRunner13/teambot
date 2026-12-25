@@ -1,6 +1,6 @@
 // A chat: with one agent (/agents/:id) or a group (/c/:id), with the details panel beside it.
 import { ArrowLeftRight, ArrowUpRight, PanelRight } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { Link, Redirect, useLocation, useSearch } from 'wouter';
 import type { Agent, Channel } from '@teambot/shared';
 import { api } from '../api';
@@ -28,6 +28,9 @@ function ChatTop({ children, label }: { children: React.ReactNode; label: string
   );
 }
 
+/** Ways to start with a new agent. Picking one writes it in the message box, to change and send. */
+const STARTERS = ['What can you do for me?', 'Find three sources on a topic and write a one-page summary', 'Every weekday at 9, send me a short morning briefing'];
+
 const LEGACY_TABS: Record<string, PanelTab> = { computer: 'computer', work: 'computer', routines: 'details', memory: 'details', settings: 'details' };
 
 export function AgentChat({ id }: { id: string }) {
@@ -36,6 +39,7 @@ export function AgentChat({ id }: { id: string }) {
   const dm = useStore((s) => dmWith(s.channels, s.me?.id, id));
   const notify = useStore((s) => s.notify);
   const showPanel = useStore((s) => s.showPanel);
+  const setComposerDraft = useStore((s) => s.setComposerDraft);
   const search = useSearch();
   const [, navigate] = useLocation();
 
@@ -54,7 +58,7 @@ export function AgentChat({ id }: { id: string }) {
 
   if (!agent) return <div className="center-fill muted">This agent doesn't exist.</div>;
   return (
-    <div className="chat-layout">
+    <div className="chat-layout" style={{ '--agent': agent.color } as CSSProperties}>
       <section className="chat">
         <ChatTop label={agent.name}>
           <Avatar member={agent} size={22} status />
@@ -68,10 +72,17 @@ export function AgentChat({ id }: { id: string }) {
             placeholder={`Message ${agent.name}`}
             empty={
               <div className="hero">
-                <Avatar member={agent} size={96} />
+                <Avatar member={agent} size={96} alive />
                 <h1>{agent.name}</h1>
                 <p>{agent.role || 'Your AI teammate'}</p>
                 <p className="small faint">Give it a job, ask a question, or talk through an idea. It starts working right away.</p>
+                <div className="starters">
+                  {STARTERS.map((text) => (
+                    <button key={text} type="button" className="starter" onClick={() => setComposerDraft(dm.id, text)}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
               </div>
             }
           />
@@ -149,7 +160,7 @@ export function ChannelChat({ id }: { id: string }) {
           }
           empty={
             <div className="hero">
-              <GroupAvatar agents={members} size={88} />
+              <GroupAvatar agents={members} size={88} alive />
               <h1>{title}</h1>
               <p>{channel.topic || (channel.kind === 'channel' ? 'A group chat for your team and its agents.' : between ? 'Nothing sent here yet.' : 'Your direct messages.')}</p>
               {members[0] && !between && (
@@ -197,7 +208,7 @@ export function Welcome() {
         <div className="starter-roster">
           {STARTER_TEAM.map((t) => (
             <div key={t.key} className="starter-member">
-              <Blob color={t.color} shape={shapeOf(t.avatar)} size={64} />
+              <Blob color={t.color} shape={shapeOf(t.avatar)} size={64} alive />
               <strong>{t.name}</strong>
               <span>{t.key === 'lead' ? 'Makes the plan' : t.key === 'researcher' ? 'Finds the answers' : 'Finds the words'}</span>
             </div>

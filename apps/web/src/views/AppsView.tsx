@@ -8,6 +8,7 @@ import type { Agent, McpServerStatus, McpToolSummary } from '@teambot/shared';
 import { api } from '../api';
 import { AppTile } from '../components/AppTile';
 import { Avatar } from '../components/Avatar';
+import { Glider } from '../components/Glider';
 import { MenuButton, MenuItem } from '../components/Menu';
 import { Switch } from '../components/panel/PanelPage';
 import { SettingGroup, SettingRow, SettingsHeader, SettingsPage, SettingsShell, type Section } from '../components/settings/SettingsShell';
@@ -606,6 +607,7 @@ function CustomAppPage() {
                 <button type="button" aria-pressed={form.auth === 'token'} onClick={() => setForm({ ...form, auth: 'token' })}>
                   Token
                 </button>
+                <Glider />
               </div>
             </SettingRow>
             {form.auth === 'token' && (

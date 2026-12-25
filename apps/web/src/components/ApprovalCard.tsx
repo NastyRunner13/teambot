@@ -1,5 +1,5 @@
-import { Check, ChevronDown, ChevronRight, FileText, Monitor } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, ChevronRight, FileText, Monitor, X } from 'lucide-react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import type { Approval } from '@teambot/shared';
 import { api } from '../api';
 import { ago } from '../lib/format';
@@ -14,6 +14,39 @@ const TITLE: Record<Approval['kind'], string> = {
 };
 
 type Decision = 'approve' | 'deny' | 'done' | 'decline';
+
+const ANSWER: Partial<Record<Approval['status'], string>> = { approved: 'Approved', denied: 'Denied', done: 'Done', declined: 'Not done' };
+const ANSWER_SHOWS_MS = 1400;
+
+/**
+ * The approvals waiting here, each with its answer for a moment once it has one, so you see it land before the card
+ * goes. A request the agent withdrew just goes. `key`: the conversation.
+ */
+export function useAnswers(waiting: Approval[], key: string): { approval: Approval; answer?: string }[] {
+  const seen = useRef({ key, cards: new Map<string, { approval: Approval; until: number }>() });
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  if (seen.current.key !== key) seen.current = { key, cards: new Map() };
+  const { cards } = seen.current;
+  const open = new Set(waiting.map((a) => a.id));
+  for (const approval of waiting) cards.set(approval.id, { approval, until: 0 });
+  const answers = new Map<string, string>();
+  for (const [id, card] of cards) {
+    if (open.has(id)) continue;
+    // Read, not watched: the answer arrives in the same event that takes the approval off the list.
+    const resolved = useStore.getState().events.findLast((e) => e.type === 'approval.resolved' && (e.data.approval as Approval | undefined)?.id === id)?.data.approval as Approval | undefined;
+    const answer = resolved && ANSWER[resolved.status];
+    card.until ||= Date.now() + ANSWER_SHOWS_MS;
+    if (answer && Date.now() < card.until) answers.set(id, answer);
+    else cards.delete(id);
+  }
+  const answered = answers.size;
+  useEffect(() => {
+    if (!answered) return;
+    const timer = setInterval(refresh, 200);
+    return () => clearInterval(timer);
+  }, [answered]);
+  return [...cards.values()].map(({ approval }) => ({ approval, answer: answers.get(approval.id) }));
+}
 
 function useResolve(approval: Approval) {
   const notify = useStore((s) => s.notify);
@@ -70,13 +103,24 @@ function PageReviewCard({ approval }: { approval: Approval }) {
   );
 }
 
-export function ApprovalCard({ approval }: { approval: Approval }) {
+/** `answer`: what was decided, shown in place of the question for a moment (see useAnswers). */
+export function ApprovalCard({ approval, answer }: { approval: Approval; answer?: string }) {
   const agent = useMember(approval.agentId);
   const openDock = useStore((s) => s.openDock);
   const { busy, resolve } = useResolve(approval);
   const [note, setNote] = useState('');
   const [showArgs, setShowArgs] = useState(false);
 
+  if (answer) {
+    const yes = answer === ANSWER.approved || answer === ANSWER.done;
+    return (
+      <div className={`approval answered ${yes ? 'yes' : ''}`} role="status">
+        <span className="answer-icon">{yes ? <Check size={13} className="drawn" /> : <X size={13} />}</span>
+        <strong>{answer}</strong>
+        <span className="muted ellipsis">{approval.summary}</span>
+      </div>
+    );
+  }
   if (approval.tool === 'propose_page' && approval.kind === 'approval') return <PageReviewCard approval={approval} />;
 
   const needsScreen = approval.kind === 'takeover' || approval.tool.startsWith('browser_');

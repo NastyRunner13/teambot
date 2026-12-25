@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { COMPONENT_NAME_RE, type UiComponent } from '@teambot/shared';
 import { api } from '../api';
+import { Glider } from '../components/Glider';
 import { Modal } from '../components/Modal';
 import { WidgetFrame } from '../components/WidgetFrame';
 import { ago } from '../lib/format';
@@ -283,6 +284,7 @@ function Playground({ component }: { component: UiComponent }) {
                 {label}
               </button>
             ))}
+            <Glider />
           </div>
           <textarea
             className="textarea code playground-text"
