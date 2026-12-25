@@ -14,6 +14,7 @@ import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } fr
 import { z } from 'zod';
 import type { Agent, Connector, McpServerStatus, McpToolSummary } from '@teambot/shared';
 import type { Bus } from '../bus.js';
+import { VERSION } from '../config.js';
 import type { Store } from '../store.js';
 import type { Vault } from '../vault.js';
 import { errorMessage } from '../util.js';
@@ -227,7 +228,7 @@ export class McpManager {
     try {
       const { Client, StdioClientTransport, StreamableHTTPClientTransport } = await sdk();
       const resolved = this.vault.resolve(cfg);
-      const client = new Client({ name: 'teambot', version: '0.1.0' });
+      const client = new Client({ name: 'teambot', version: VERSION });
       const transport =
         'url' in resolved
           ? new StreamableHTTPClientTransport(new URL(resolved.url), { requestInit: { headers: resolved.headers } })
@@ -353,7 +354,7 @@ export class McpManager {
     }
     // Older servers speak SSE at a URL ending in /sse; everything else uses Streamable HTTP.
     const transport = /\/sse\/?$/.test(url.pathname) ? new SSEClientTransport(url, options) : new StreamableHTTPClientTransport(url, options);
-    const client = new Client({ name: 'teambot', version: '0.1.0' });
+    const client = new Client({ name: 'teambot', version: VERSION });
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
