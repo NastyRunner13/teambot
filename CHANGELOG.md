@@ -4,6 +4,9 @@ All notable changes to TeamBot are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+- Offline model mode now appears as **Offline (echo)** in Settings and no longer shows the missing-key warning; the banner explains how to switch to real models.
+
 ## [0.1.1] - 2026-12-25
 
 Security and reliability fixes, and an app that moves. **If you use team sign-in, upgrade now.** Then read **Changed**: three things may need a small step from you.
